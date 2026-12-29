@@ -19,7 +19,7 @@ export const FEATURE_FLAG_DEFAULTS = {
 	bridge_tables_enabled: true,
 	term_families_enabled: true,
 	semantic_fk_validation_enabled: true,
-	custom_analysis_enabled: true,
+	custom_analysis_enabled: false,
 	semantic_compilation_enabled: false,
 	visualization_enabled: true,
 	kumo_prediction_enabled: false,

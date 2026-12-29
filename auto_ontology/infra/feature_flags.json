@@ -101,7 +101,7 @@
       "name": "Custom Analysis",
       "group": "Semantic Layer",
       "category": "Structured - population",
-      "default": true,
+      "default": false,
       "description": "SQL snippets across tables."
     },
     {
