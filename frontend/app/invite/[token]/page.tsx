@@ -1,0 +1,28 @@
+// SPDX-FileCopyrightText: Copyright (c) 2024-2026, NVIDIA CORPORATION & AFFILIATES.
+// All rights reserved.
+// SPDX-License-Identifier: Apache-2.0
+
+import { getOpenInvitation } from '@/lib/invitations';
+import { InviteSetPassword } from './InviteSetPassword';
+
+const InviteInvalid = () => (
+	<div className="flex h-full w-full items-center justify-center bg-surface-default p-6">
+		<div className="flex max-w-sm flex-col items-center gap-4 text-center">
+			<div className="flex items-center gap-2.5">
+				{/* eslint-disable-next-line @next/next/no-img-element */}
+				<img src="/logo.png" alt="" className="h-7 w-auto" />
+				<span className="text-xl font-semibold text-heading">OntoloGenie</span>
+			</div>
+			<p className="text-sm text-body">This invitation is invalid or has expired.</p>
+		</div>
+	</div>
+);
+
+const InvitePage = async ({ params }: { params: Promise<{ token: string }> }) => {
+	const { token } = await params;
+	const invitation = await getOpenInvitation(token);
+	if (!invitation) return <InviteInvalid />;
+	return <InviteSetPassword token={token} email={invitation.email} kind={invitation.kind} />;
+};
+
+export default InvitePage;

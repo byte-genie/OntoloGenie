@@ -1,0 +1,215 @@
+# SPDX-FileCopyrightText: Copyright (c) 2024-2026, NVIDIA CORPORATION & AFFILIATES.
+# SPDX-FileCopyrightText: Copyright (c) 2026, ByteGenie.
+# SPDX-License-Identifier: Apache-2.0
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    container_name: ontologenie-postgres
+    restart: unless-stopped
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ontologenie-dev-pw}
+      POSTGRES_DB: ${POSTGRES_DATABASE:-ontologenie}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DATABASE:-ontologenie}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  pgadmin:
+    profiles: ["tools"]
+    image: dpage/pgadmin4:latest
+    container_name: ontologenie-pgadmin
+    restart: unless-stopped
+    ports:
+      - "5050:80"
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@byte-genie.com}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-ontologenie-admin-123}
+      PGADMIN_CONFIG_SERVER_MODE: "True"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    depends_on:
+      - postgres
+
+  ontologenie-server:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        WITH_FABRIC: ${WITH_FABRIC:-false}
+    image: ontologenie:latest
+    container_name: ontologenie-server
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    env_file:
+      - .env
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      INGESTION_SERVICE_URL: http://ingestion-service:3002
+      CSV_UPLOAD_DIR: /var/lib/auto-ontology/csv
+    volumes:
+      - csv_data:/var/lib/auto-ontology/csv
+    depends_on:
+      postgres:
+        condition: service_started
+      ontologenie-migrate:
+        condition: service_completed_successfully
+      ontologenie-seed-demo:
+        condition: service_completed_successfully
+      frontend-migrate:
+        condition: service_completed_successfully
+      ingestion-service:
+        condition: service_started
+
+  ingestion-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        WITH_FABRIC: ${WITH_FABRIC:-false}
+    image: ontologenie:latest
+    container_name: ontologenie-ingestion
+    restart: unless-stopped
+    command: ["ingestion_service"]
+    ports:
+      - "3002:3002"
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "python -c \"import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:3002/health/live', timeout=3).status == 200 else 1)\"",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    env_file:
+      - .env
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      CSV_UPLOAD_DIR: /var/lib/auto-ontology/csv
+    volumes:
+      - csv_data:/var/lib/auto-ontology/csv
+    depends_on:
+      postgres:
+        condition: service_started
+      ontologenie-migrate:
+        condition: service_completed_successfully
+      ontologenie-seed-demo:
+        condition: service_completed_successfully
+
+  ontologenie-migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        WITH_FABRIC: ${WITH_FABRIC:-false}
+    image: ontologenie:latest
+    container_name: ontologenie-migrate
+    env_file:
+      - .env
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+    command: ["migrate"]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  ontologenie-seed-demo:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        WITH_FABRIC: ${WITH_FABRIC:-false}
+    image: ontologenie:latest
+    container_name: ontologenie-seed-demo
+    env_file:
+      - .env
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      SEED_DEMO: ${SEED_DEMO:-true}
+    command: ["seed_demo"]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ontologenie-migrate:
+        condition: service_completed_successfully
+
+  frontend-migrate:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        PYTHON_API_URL: ${PYTHON_API_URL:-http://ontologenie-server:3001}
+    image: ontologenie-frontend:latest
+    container_name: ontologenie-frontend-migrate
+    working_dir: /app/migrate
+    env_file:
+      - .env
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+    command: ["sh", "prisma/migrate.sh"]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  ontologenie-web:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        PYTHON_API_URL: ${PYTHON_API_URL:-http://ontologenie-server:3001}
+    image: ontologenie-frontend:latest
+    container_name: ontologenie-web
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env
+    environment:
+      PYTHON_API_URL: ${PYTHON_API_URL:-http://ontologenie-server:3001}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+    depends_on:
+      ontologenie-server:
+        condition: service_healthy
+      frontend-migrate:
+        condition: service_completed_successfully
+
+  ontologenie-mcp:
+    profiles: ["mcp"]
+    build:
+      context: ./mcp
+      dockerfile: Dockerfile
+    image: ontologenie-mcp:latest
+    container_name: ontologenie-mcp
+    restart: unless-stopped
+    ports:
+      - "3003:3003"
+    environment:
+      AUTO_ONTOLOGY_API_URL: http://ontologenie-web:3000
+      AUTO_ONTOLOGY_MCP_PUBLIC_URL: ${AUTO_ONTOLOGY_MCP_PUBLIC_URL:-http://localhost:3003}
+      AUTO_ONTOLOGY_MCP_HOST: 0.0.0.0
+      AUTO_ONTOLOGY_MCP_PORT: "3003"
+    depends_on:
+      - ontologenie-web
+
+volumes:
+  postgres_data:
+  pgadmin_data:
+  csv_data:
