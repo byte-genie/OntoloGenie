@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
 'use client';
 
-import { createElement, type ReactNode } from 'react';
+import { useLayoutEffect, useMemo, useRef, type MouseEvent } from 'react';
+import katex from 'katex';
+import 'katex/dist/katex.min.css';
 import type { CalculationDependency } from '@/types/engines';
+import { compileFormulaForKatex, mathQuotes } from '@/lib/formulaToLatex';
 
 export type FormulaBlockProps = {
 	formula: string;
@@ -12,125 +15,12 @@ export type FormulaBlockProps = {
 	compact?: boolean;
 };
 
-type MathNode =
-	| { kind: 'frac'; num: MathNode[]; den: MathNode[] }
-	| { kind: 'ident'; name: string; isFunc?: boolean }
-	| { kind: 'num'; value: string }
-	| { kind: 'op'; symbol: string };
-
-const OP_SYMBOLS: Record<string, string> = {
-	'\\le': '≤',
-	'\\ge': '≥',
-	'\\ne': '≠',
-	'\\cdot': '·',
-	'\\sum': '∑',
-	'<=': '≤',
-	'>=': '≥',
-	'!=': '≠',
-	'==': '=',
-	'*': '·',
-};
-
-const readBalancedBraces = (src: string, startIdx: number): [string, number] | null => {
-	if (src[startIdx] !== '{') return null;
-	let depth = 0;
-	for (let i = startIdx; i < src.length; i += 1) {
-		if (src[i] === '{') depth += 1;
-		else if (src[i] === '}') {
-			depth -= 1;
-			if (depth === 0) return [src.slice(startIdx + 1, i), i + 1];
-		}
-	}
-	return null;
-};
-
-const parseTexNodes = (src: string): MathNode[] => {
-	const out: MathNode[] = [];
-	let i = 0;
-	while (i < src.length) {
-		const ch = src[i];
-		if (/\s/.test(ch)) {
-			i += 1;
-			continue;
-		}
-		if (src.startsWith('\\frac', i)) {
-			let cur = i + 5;
-			while (cur < src.length && /\s/.test(src[cur])) cur += 1;
-			const first = readBalancedBraces(src, cur);
-			if (first) {
-				cur = first[1];
-				while (cur < src.length && /\s/.test(src[cur])) cur += 1;
-				const second = readBalancedBraces(src, cur);
-				if (second) {
-					out.push({
-						kind: 'frac',
-						num: parseTexNodes(first[0]),
-						den: parseTexNodes(second[0]),
-					});
-					i = second[1];
-					continue;
-				}
-			}
-		}
-		if (src.startsWith('\\mathrm', i) || src.startsWith('\\operatorname', i)) {
-			const isFunc = src.startsWith('\\operatorname', i);
-			let cur = i + (isFunc ? 13 : 7);
-			while (cur < src.length && /\s/.test(src[cur])) cur += 1;
-			const content = readBalancedBraces(src, cur);
-			if (content) {
-				out.push({
-					kind: 'ident',
-					name: content[0].replace(/\\_/g, '_'),
-					isFunc,
-				});
-				i = content[1];
-				continue;
-			}
-		}
-		const cmdMatch = src.slice(i).match(/^(\\[A-Za-z]+)/);
-		if (cmdMatch) {
-			const cmd = cmdMatch[1];
-			out.push({ kind: 'op', symbol: OP_SYMBOLS[cmd] ?? cmd.slice(1) });
-			i += cmd.length;
-			continue;
-		}
-		const twoChar = src.slice(i, i + 2);
-		if (twoChar in OP_SYMBOLS) {
-			out.push({ kind: 'op', symbol: OP_SYMBOLS[twoChar] });
-			i += 2;
-			continue;
-		}
-		const numMatch = src.slice(i).match(/^\d+(?:\.\d+)?/);
-		if (numMatch) {
-			out.push({ kind: 'num', value: numMatch[0] });
-			i += numMatch[0].length;
-			continue;
-		}
-		const identMatch = src.slice(i).match(/^[A-Za-z_][A-Za-z0-9_.]*/);
-		if (identMatch) {
-			const raw = identMatch[0];
-			const nextCh = src.slice(i + raw.length).trimStart()[0];
-			out.push({ kind: 'ident', name: raw, isFunc: nextCh === '(' });
-			i += raw.length;
-			continue;
-		}
-		if (ch === '\\' && src[i + 1] === '_') {
-			out.push({ kind: 'op', symbol: '_' });
-			i += 2;
-			continue;
-		}
-		out.push({ kind: 'op', symbol: OP_SYMBOLS[ch] ?? ch });
-		i += 1;
-	}
-	return out;
-};
-
-const mEl = (tag: string, props: Record<string, unknown> | null, ...children: ReactNode[]) =>
-	createElement(tag, props, ...children);
+const LINK_PATTERN = /^#math-ref-(\d+)$/;
 
 /**
- * Typesets semantic model formulas and constraints via native MathML,
- * turning unambiguous column/metric references into interactive buttons.
+ * Typesets semantic model formulas, conditional rules, and constraints via KaTeX,
+ * rendering IF/CASE chains as piecewise `\begin{cases}` blocks, compound predicates
+ * as `\begin{aligned}` rows, and column/metric references as interactive links.
  */
 export const FormulaBlock = ({
 	formula,
@@ -139,94 +29,107 @@ export const FormulaBlock = ({
 	onSelectDependency,
 	compact = false,
 }: FormulaBlockProps) => {
-	const raw = (latex && latex.trim()) || formula.trim();
-	if (!raw) {
+	const rootRef = useRef<HTMLDivElement | null>(null);
+	const interactiveDeps = onSelectDependency && !compact ? dependencies : [];
+
+	const compiled = useMemo(
+		() =>
+			compileFormulaForKatex(formula, latex, {
+				compact,
+				dependencies: interactiveDeps,
+			}),
+		[formula, latex, compact, interactiveDeps],
+	);
+
+	const rendered = useMemo(() => {
+		if (!compiled.latex) return { html: '', error: false };
+		try {
+			const html = katex.renderToString(mathQuotes(compiled.latex), {
+				displayMode: !compact,
+				throwOnError: true,
+				strict: false,
+				trust: ({ command, url }: { command: string; url?: string }) => {
+					if (command !== '\\href' || !url) return false;
+					const m = LINK_PATTERN.exec(url);
+					return Boolean(m && compiled.links[Number(m[1])]);
+				},
+			});
+			return { html, error: false };
+		} catch {
+			return { html: '', error: true };
+		}
+	}, [compiled, compact]);
+
+	useLayoutEffect(() => {
+		const el = rootRef.current;
+		if (!el || !rendered.html) return;
+		// Keep MathML clean for screen readers without duplicate focusable anchors.
+		el.querySelectorAll('.katex-mathml [href]').forEach((node) =>
+			node.removeAttribute('href'),
+		);
+		const htmlLayer = el.querySelector('.katex-html');
+		if (compiled.links.length > 0) {
+			htmlLayer?.removeAttribute('aria-hidden');
+		}
+		htmlLayer?.querySelectorAll<HTMLAnchorElement>('a').forEach((anchor) => {
+			const match = LINK_PATTERN.exec(anchor.getAttribute('href') ?? '');
+			const dep = match ? compiled.links[Number(match[1])] : undefined;
+			if (!dep) return;
+			anchor.title = `${dep.entity}.${dep.name}`;
+			anchor.setAttribute('aria-label', `Inspect ${dep.entity}.${dep.name}`);
+			anchor.classList.add('og-katex-ref-link', 'nodrag', 'nopan');
+		});
+	}, [rendered.html, compiled.links]);
+
+	if (!compiled.latex && !formula.trim()) {
 		return <span className="text-xs text-secondary">—</span>;
 	}
 
-	const nodes = parseTexNodes(raw);
-	if (nodes.length === 0) {
+	if (rendered.error || !rendered.html) {
+		const fallbackText = formula.trim() || (latex ?? '').trim();
 		if (compact) {
 			return (
 				<span className="block truncate font-mono text-[10.5px] text-body">
-					{formula || raw}
+					{fallbackText}
 				</span>
 			);
 		}
 		return (
 			<code className="block overflow-x-auto rounded bg-surface-system px-3 py-2 font-mono text-xs text-heading">
-				{formula || raw}
+				{fallbackText}
 			</code>
 		);
 	}
 
-	const renderList = (items: MathNode[], keyPrefix: string): ReactNode[] =>
-		items.map((node, idx) => {
-			const key = `${keyPrefix}-${idx}`;
-			if (node.kind === 'frac') {
-				return mEl(
-					'mfrac',
-					{ key },
-					mEl('mrow', null, ...renderList(node.num, `${key}-n`)),
-					mEl('mrow', null, ...renderList(node.den, `${key}-d`)),
-				);
-			}
-			if (node.kind === 'num') {
-				return mEl('mn', { key }, node.value);
-			}
-			if (node.kind === 'op') {
-				return mEl('mo', { key }, node.symbol);
-			}
-			const shortName = node.name.split('.').pop() ?? node.name;
-			const matchingDeps = dependencies.filter(
-				(d) => d.name === node.name || d.name === shortName,
-			);
-			if (!node.isFunc && onSelectDependency && matchingDeps.length === 1) {
-				const dep = matchingDeps[0];
-				return mEl(
-					'mi',
-					{
-						key,
-						mathvariant: 'normal',
-						role: 'button',
-						tabIndex: 0,
-						title: `${dep.entity}.${dep.name}`,
-						'aria-label': `Inspect ${dep.entity}.${dep.name}`,
-						onClick: () => onSelectDependency(dep),
-						onKeyDown: (ev: { key: string; preventDefault: () => void }) => {
-							if (ev.key === 'Enter' || ev.key === ' ') {
-								ev.preventDefault();
-								onSelectDependency(dep);
-							}
-						},
-						className:
-							'cursor-pointer font-mono text-link underline decoration-dotted hover:text-link-hover',
-					},
-					node.name,
-				);
-			}
-			return mEl(
-				'mi',
-				{
-					key,
-					mathvariant: 'normal',
-					className: node.isFunc ? 'font-semibold text-heading' : 'font-mono text-body',
-				},
-				node.name,
-			);
-		});
+	const handleClick = (ev: MouseEvent<HTMLDivElement>) => {
+		if (!onSelectDependency || compiled.links.length === 0) return;
+		const target = ev.target as HTMLElement | null;
+		const anchor = target?.closest<HTMLAnchorElement>('[href]');
+		if (!anchor) return;
+		const match = LINK_PATTERN.exec(anchor.getAttribute('href') ?? '');
+		const dep = match ? compiled.links[Number(match[1])] : undefined;
+		if (!dep) return;
+		ev.preventDefault();
+		ev.stopPropagation();
+		onSelectDependency(dep);
+	};
 
 	if (compact) {
 		return (
-			<div className="pointer-events-none max-h-9 overflow-hidden text-[11px] leading-tight text-heading">
-				{mEl('math', { display: 'inline' }, mEl('mrow', null, ...renderList(nodes, 'mc')))}
-			</div>
+			<div
+				ref={rootRef}
+				className="og-katex-formula og-katex-compact pointer-events-none max-h-9 overflow-hidden text-[11px] leading-snug text-heading"
+				dangerouslySetInnerHTML={{ __html: rendered.html }}
+			/>
 		);
 	}
 
 	return (
-		<div className="overflow-x-auto rounded-md border border-divider bg-surface-system px-3 py-2 text-sm text-heading">
-			{mEl('math', { display: 'block' }, mEl('mrow', null, ...renderList(nodes, 'm')))}
-		</div>
+		<div
+			ref={rootRef}
+			onClick={handleClick}
+			className="og-katex-formula overflow-x-auto rounded-md border border-divider bg-surface-system px-3.5 py-2.5 text-sm text-heading"
+			dangerouslySetInnerHTML={{ __html: rendered.html }}
+		/>
 	);
 };

@@ -284,6 +284,43 @@ class ByteGenieV1Tests(unittest.TestCase):
         self.assertEqual(by_name["positive_invoice_rule"]["kind"], "constraint")
         self.assertIn(r"\ge", by_name["positive_invoice_rule"]["latex"])
 
+    def test_formula_to_latex_piecewise_aligned_and_precedence(self) -> None:
+        aging = (
+            "IF((outstanding_dynamics_invoices.di.days_overdue <= 0), 'Current', "
+            "IF((outstanding_dynamics_invoices.di.days_overdue <= 30), '1-30 Days', '31+ Days'))"
+        )
+        aging_tex = bg._formula_to_latex(aging)
+        self.assertIn(r"\begin{cases}", aging_tex)
+        self.assertIn(r"\text{‘Current’}, & \text{if } \mathrm{days\_overdue} \le 0", aging_tex)
+        self.assertIn(r"\text{‘31+ Days’}, & \text{otherwise}", aging_tex)
+        self.assertNotIn("outstanding_dynamics_invoices", aging_tex)
+
+        stockout = (
+            "(((dynamics_inventory_spares.quantity_on_hand - dynamics_inventory_spares.quantity_reserved) "
+            "<= dynamics_inventory_spares.reorder_point) or "
+            "((dynamics_inventory_spares.quantity_on_hand - dynamics_inventory_spares.quantity_reserved) "
+            "<= dynamics_inventory_spares.safety_stock))"
+        )
+        stockout_tex = bg._formula_to_latex(stockout)
+        self.assertIn(r"\begin{aligned}", stockout_tex)
+        self.assertIn(
+            r"&\mathrm{quantity\_on\_hand} - \mathrm{quantity\_reserved} \le \mathrm{reorder\_point}",
+            stockout_tex,
+        )
+        self.assertIn(
+            r"\lor\; &\mathrm{quantity\_on\_hand} - \mathrm{quantity\_reserved} \le \mathrm{safety\_stock}",
+            stockout_tex,
+        )
+
+        sla = (
+            "((((active_service_tickets.zt.status == 'Open') or "
+            "(active_service_tickets.zt.status == 'In Progress')) and "
+            "(active_service_tickets.zt.age_hours >= (0.8 * active_service_tickets.zt.sla_target_hours))))"
+        )
+        sla_tex = bg._formula_to_latex(sla)
+        self.assertIn(r"\in \left\{\text{‘Open’},\, \text{‘In Progress’}\right\}", sla_tex)
+        self.assertIn(r"0.8 \cdot \mathrm{sla\_target\_hours}", sla_tex)
+
     def test_discover_publish_and_verify_database(self) -> None:
         cfg = {
             "id": "db-1",

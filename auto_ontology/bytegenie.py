@@ -963,10 +963,742 @@ def _render_ir(
     return ""
 
 
-def _formula_to_latex(formula: str) -> str:
-    """Produce readable KaTeX fallback for plain formula strings."""
-    if not formula:
+def _escape_latex_text(raw: str) -> str:
+    out = raw.replace("\\", r"\textbackslash{}")
+    out = re.sub(r"([#$%&_{}])", r"\\\1", out)
+    out = out.replace("~", r"\textasciitilde{}").replace("^", r"\textasciicircum{}")
+    return out
+
+
+def _escape_math_ident(raw: str) -> str:
+    return re.sub(r"([#$%&_{}])", r"\\\1", raw)
+
+
+_FORMULA_TOKEN_RE = re.compile(
+    r"""
+    (?P<ws>\s+)
+    | (?P<str>'(?:''|\\.|[^'\\])*')
+    | (?P<qident>"(?:""|[^"])*")
+    | (?P<num>\d+(?:\.\d+)?)
+    | (?P<op2><=|>=|!=|<>|==)
+    | (?P<punct>[(),\[\]])
+    | (?P<op1>[+\-*/=<>])
+    | (?P<ident>[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*)
+    """,
+    re.VERBOSE,
+)
+
+
+def _tokenize_formula(formula: str) -> list[tuple[str, str]] | None:
+    tokens: list[tuple[str, str]] = []
+    pos = 0
+    while pos < len(formula):
+        m = _FORMULA_TOKEN_RE.match(formula, pos)
+        if not m:
+            return None
+        pos = m.end()
+        kind = m.lastgroup or ""
+        val = m.group()
+        if kind == "ws":
+            continue
+        if kind == "str":
+            inner = val[1:-1].replace("''", "'")
+            inner = re.sub(r"\\(.)", r"\1", inner)
+            tokens.append(("str", inner))
+        elif kind == "qident":
+            tokens.append(("qident", val[1:-1].replace('""', '"')))
+        elif kind in ("op2", "op1"):
+            tokens.append(("op", val))
+        else:
+            tokens.append((kind, val))
+    return tokens
+
+
+class _FormulaAstParser:
+    def __init__(self, tokens: list[tuple[str, str]]) -> None:
+        self.tokens = tokens
+        self.pos = 0
+
+    def peek(self, offset: int = 0) -> tuple[str, str] | None:
+        idx = self.pos + offset
+        return self.tokens[idx] if 0 <= idx < len(self.tokens) else None
+
+    def next_tok(self) -> tuple[str, str] | None:
+        tok = self.peek()
+        if tok is not None:
+            self.pos += 1
+        return tok
+
+    def match_kw(self, kw: str, offset: int = 0) -> bool:
+        tok = self.peek(offset)
+        return bool(tok and tok[0] == "ident" and tok[1].upper() == kw.upper())
+
+    def consume_kw(self, kw: str) -> bool:
+        if self.match_kw(kw):
+            self.pos += 1
+            return True
+        return False
+
+    def match_punct(self, p: str) -> bool:
+        tok = self.peek()
+        return bool(tok and tok[0] == "punct" and tok[1] == p)
+
+    def consume_punct(self, p: str) -> bool:
+        if self.match_punct(p):
+            self.pos += 1
+            return True
+        return False
+
+    def parse(self) -> Record | None:
+        if not self.tokens:
+            return None
+        root = self._parse_implication()
+        if root is None or self.pos != len(self.tokens):
+            return None
+        return root
+
+    def _parse_implication(self) -> Record | None:
+        nxt = self.peek(1)
+        if self.match_kw("IF") and not (nxt and nxt == ("punct", "(")):
+            self.pos += 1
+            cond = self._parse_or()
+            if cond is None or not self.consume_kw("THEN"):
+                return None
+            then_expr = self._parse_implication()
+            if then_expr is None:
+                return None
+            if self.consume_kw("ELSE"):
+                else_expr = self._parse_implication()
+                if else_expr is None:
+                    return None
+                return _build_cases_node([(cond, then_expr)], else_expr)
+            return {"kind": "implication", "cond": cond, "body": then_expr}
+        return self._parse_or()
+
+    def _parse_or(self) -> Record | None:
+        left = self._parse_and()
+        if left is None:
+            return None
+        while self.consume_kw("OR"):
+            right = self._parse_and()
+            if right is None:
+                return None
+            left = {"kind": "binary", "op": "or", "left": left, "right": right}
+        return left
+
+    def _parse_and(self) -> Record | None:
+        left = self._parse_not()
+        if left is None:
+            return None
+        while self.consume_kw("AND"):
+            right = self._parse_not()
+            if right is None:
+                return None
+            left = {"kind": "binary", "op": "and", "left": left, "right": right}
+        return left
+
+    def _parse_not(self) -> Record | None:
+        nxt = self.peek(1)
+        if self.match_kw("NOT") and not (nxt and nxt == ("punct", "(")):
+            self.pos += 1
+            sub = self._parse_not()
+            return {"kind": "unary", "op": "not", "expr": sub} if sub else None
+        return self._parse_comparison()
+
+    def _parse_comparison(self) -> Record | None:
+        left = self._parse_additive()
+        if left is None:
+            return None
+        if self.consume_kw("IS"):
+            neg = self.consume_kw("NOT")
+            if not self.consume_kw("NULL"):
+                return None
+            return {
+                "kind": "binary",
+                "op": "!=" if neg else "=",
+                "left": left,
+                "right": {"kind": "const", "latex": r"\mathrm{NULL}", "len": 4},
+            }
+        neg_in = self.match_kw("NOT") and (
+            self.match_kw("IN", 1) or self.match_kw("BETWEEN", 1)
+        )
+        if neg_in:
+            self.pos += 1
+        if self.consume_kw("IN"):
+            if not self.consume_punct("("):
+                return None
+            vals: list[Record] = []
+            if not self.match_punct(")"):
+                while True:
+                    v = self._parse_or()
+                    if v is None:
+                        return None
+                    vals.append(v)
+                    if not self.consume_punct(","):
+                        break
+            if not self.consume_punct(")") or not vals:
+                return None
+            return {"kind": "in_list", "expr": left, "values": vals, "negated": neg_in}
+        if self.consume_kw("BETWEEN"):
+            low = self._parse_additive()
+            if low is None or not self.consume_kw("AND"):
+                return None
+            high = self._parse_additive()
+            if high is None:
+                return None
+            node: Record = {"kind": "between", "expr": left, "low": low, "high": high}
+            return {"kind": "unary", "op": "not", "expr": node} if neg_in else node
+        tok = self.peek()
+        if tok and tok[0] == "op" and tok[1] in ("=", "==", "!=", "<>", "<", "<=", ">", ">="):
+            self.pos += 1
+            right = self._parse_additive()
+            if right is None:
+                return None
+            op = "=" if tok[1] == "==" else ("!=" if tok[1] == "<>" else tok[1])
+            return {"kind": "binary", "op": op, "left": left, "right": right}
+        return left
+
+    def _parse_additive(self) -> Record | None:
+        left = self._parse_multiplicative()
+        if left is None:
+            return None
+        while True:
+            tok = self.peek()
+            if tok and tok[0] == "op" and tok[1] in ("+", "-"):
+                self.pos += 1
+                right = self._parse_multiplicative()
+                if right is None:
+                    return None
+                left = {"kind": "binary", "op": tok[1], "left": left, "right": right}
+            else:
+                break
+        return left
+
+    def _parse_multiplicative(self) -> Record | None:
+        left = self._parse_unary()
+        if left is None:
+            return None
+        while True:
+            tok = self.peek()
+            if tok and tok[0] == "op" and tok[1] in ("*", "/"):
+                self.pos += 1
+                right = self._parse_unary()
+                if right is None:
+                    return None
+                left = {"kind": "binary", "op": tok[1], "left": left, "right": right}
+            else:
+                break
+        return left
+
+    def _parse_unary(self) -> Record | None:
+        tok = self.peek()
+        if tok and tok[0] == "op" and tok[1] in ("-", "+"):
+            self.pos += 1
+            sub = self._parse_unary()
+            if sub is None:
+                return None
+            return {"kind": "unary", "op": "-", "expr": sub} if tok[1] == "-" else sub
+        return self._parse_primary()
+
+    def _parse_case(self) -> Record | None:
+        self.pos += 1  # CASE
+        subject: Record | None = None
+        if not self.match_kw("WHEN"):
+            subject = self._parse_or()
+            if subject is None:
+                return None
+        branches: list[tuple[Record, Record]] = []
+        while self.consume_kw("WHEN"):
+            raw_cond = self._parse_or()
+            if raw_cond is None or not self.consume_kw("THEN"):
+                return None
+            val = self._parse_or()
+            if val is None:
+                return None
+            cond = (
+                {"kind": "binary", "op": "=", "left": subject, "right": raw_cond}
+                if subject is not None
+                else raw_cond
+            )
+            branches.append((cond, val))
+        if not branches:
+            return None
+        else_val: Record | None = None
+        if self.consume_kw("ELSE"):
+            else_val = self._parse_or()
+            if else_val is None:
+                return None
+        if not self.consume_kw("END"):
+            return None
+        return _build_cases_node(branches, else_val)
+
+    def _parse_primary(self) -> Record | None:
+        if self.match_kw("CASE"):
+            return self._parse_case()
+        if self.consume_punct("("):
+            inner = self._parse_implication()
+            if inner is None or not self.consume_punct(")"):
+                return None
+            return inner
+        tok = self.peek()
+        if tok is None:
+            return None
+        tkind, tval = tok
+        if tkind == "num":
+            self.pos += 1
+            return {"kind": "num", "value": tval}
+        if tkind == "str":
+            self.pos += 1
+            return {"kind": "str", "value": tval}
+        if tkind in ("ident", "qident"):
+            self.pos += 1
+            upper = tval.upper()
+            if tkind == "ident" and upper in ("TRUE", "FALSE", "NULL"):
+                tex = r"\mathrm{NULL}" if upper == "NULL" else rf"\text{{{tval.lower()}}}"
+                return {"kind": "const", "latex": tex, "len": len(tval)}
+            if self.consume_punct("("):
+                distinct = False
+                args: list[Record] = []
+                if self.peek() == ("op", "*") and self.peek(1) == ("punct", ")"):
+                    self.pos += 1
+                    args.append({"kind": "const", "latex": "*", "len": 1})
+                elif not self.match_punct(")"):
+                    if self.consume_kw("DISTINCT"):
+                        distinct = True
+                    while True:
+                        arg = self._parse_implication()
+                        if arg is None:
+                            return None
+                        args.append(arg)
+                        if not self.consume_punct(","):
+                            break
+                if not self.consume_punct(")"):
+                    return None
+                if upper in ("IF", "IIF") and len(args) in (2, 3):
+                    return _build_cases_node(
+                        [(args[0], args[1])], args[2] if len(args) == 3 else None
+                    )
+                if upper == "NOT" and len(args) == 1:
+                    return {"kind": "unary", "op": "not", "expr": args[0]}
+                where_expr: Record | None = None
+                if self.consume_kw("WHERE"):
+                    where_expr = self._parse_or()
+                    if where_expr is None:
+                        return None
+                group_by: list[Record] | None = None
+                if self.consume_kw("BY"):
+                    group_by = []
+                    while True:
+                        g = self._parse_primary()
+                        if g is None:
+                            return None
+                        group_by.append(g)
+                        if not self.consume_punct(","):
+                            break
+                return {
+                    "kind": "call",
+                    "name": tval,
+                    "args": args,
+                    "distinct": distinct,
+                    "where": where_expr,
+                    "group_by": group_by,
+                }
+            parts = [tval] if tkind == "qident" else tval.split(".")
+            idx_args: list[Record] | None = None
+            if self.consume_punct("["):
+                idx_args = []
+                if not self.match_punct("]"):
+                    while True:
+                        ix = self._parse_or()
+                        if ix is None:
+                            return None
+                        idx_args.append(ix)
+                        if not self.consume_punct(","):
+                            break
+                if not self.consume_punct("]"):
+                    return None
+            return {
+                "kind": "ident",
+                "raw": tval,
+                "qualifiers": parts[:-1],
+                "name": parts[-1],
+                "index_args": idx_args,
+            }
+        return None
+
+
+def _build_cases_node(
+    branches: list[tuple[Record, Record]], else_val: Record | None
+) -> Record:
+    flat = list(branches)
+    cur = else_val
+    while cur is not None and cur.get("kind") == "cases":
+        flat.extend(cur["branches"])
+        cur = cur.get("else_val")
+    return {"kind": "cases", "branches": flat, "else_val": cur}
+
+
+def _flatten_binary(node: Record, op: str) -> list[Record]:
+    if node.get("kind") == "binary" and node.get("op") == op:
+        return _flatten_binary(node["left"], op) + _flatten_binary(node["right"], op)
+    return [node]
+
+
+def _normalize_formula_ast(node: Record) -> Record:
+    k = node["kind"]
+    if k == "unary":
+        return {**node, "expr": _normalize_formula_ast(node["expr"])}
+    if k == "in_list":
+        return {
+            **node,
+            "expr": _normalize_formula_ast(node["expr"]),
+            "values": [_normalize_formula_ast(v) for v in node["values"]],
+        }
+    if k == "between":
+        return {
+            "kind": "between",
+            "expr": _normalize_formula_ast(node["expr"]),
+            "low": _normalize_formula_ast(node["low"]),
+            "high": _normalize_formula_ast(node["high"]),
+        }
+    if k == "call":
+        return {
+            **node,
+            "args": [_normalize_formula_ast(a) for a in node["args"]],
+            "where": _normalize_formula_ast(node["where"]) if node.get("where") else None,
+            "group_by": [_normalize_formula_ast(g) for g in node["group_by"]]
+            if node.get("group_by")
+            else None,
+        }
+    if k == "cases":
+        return {
+            "kind": "cases",
+            "branches": [
+                (_normalize_formula_ast(c), _normalize_formula_ast(v))
+                for c, v in node["branches"]
+            ],
+            "else_val": _normalize_formula_ast(node["else_val"])
+            if node.get("else_val")
+            else None,
+        }
+    if k == "implication":
+        return {
+            "kind": "implication",
+            "cond": _normalize_formula_ast(node["cond"]),
+            "body": _normalize_formula_ast(node["body"]),
+        }
+    if k == "binary":
+        op = node["op"]
+        if op in ("or", "and"):
+            target_cmp = "=" if op == "or" else "!="
+            terms = [_normalize_formula_ast(t) for t in _flatten_binary(node, op)]
+            grouped: dict[str, list[Any]] = {}
+            for idx, term in enumerate(terms):
+                if (
+                    term["kind"] == "binary"
+                    and term["op"] == target_cmp
+                    and term["left"]["kind"] == "ident"
+                    and term["right"]["kind"] in ("str", "num", "const")
+                ):
+                    raw_key = term["left"]["raw"]
+                    entry = grouped.get(raw_key)
+                    if entry is None:
+                        grouped[raw_key] = [idx, term["left"], [term["right"]], {idx}]
+                    else:
+                        entry[2].append(term["right"])
+                        entry[3].add(idx)
+            collapsed: list[Record] = []
+            for idx, term in enumerate(terms):
+                replaced = False
+                for first_idx, ident_node, vals, idx_set in grouped.values():
+                    if len(vals) >= 2 and idx in idx_set:
+                        replaced = True
+                        if idx == first_idx:
+                            collapsed.append(
+                                {
+                                    "kind": "in_list",
+                                    "expr": ident_node,
+                                    "values": vals,
+                                    "negated": op == "and",
+                                }
+                            )
+                        break
+                if not replaced:
+                    collapsed.append(term)
+            acc = collapsed[0]
+            for right in collapsed[1:]:
+                acc = {"kind": "binary", "op": op, "left": acc, "right": right}
+            return acc
+        return {
+            "kind": "binary",
+            "op": op,
+            "left": _normalize_formula_ast(node["left"]),
+            "right": _normalize_formula_ast(node["right"]),
+        }
+    return node
+
+
+def _emit_formula_ast_latex(root: Record) -> str:
+    sources_by_col: dict[str, set[str]] = defaultdict(set)
+
+    def scan(n: Record) -> None:
+        nk = n["kind"]
+        if nk == "ident":
+            if n["qualifiers"]:
+                sources_by_col[n["name"].casefold()].add(
+                    ".".join(n["qualifiers"]).casefold()
+                )
+            for ix in n.get("index_args") or []:
+                scan(ix)
+        elif nk == "unary":
+            scan(n["expr"])
+        elif nk == "binary":
+            scan(n["left"])
+            scan(n["right"])
+        elif nk == "in_list":
+            scan(n["expr"])
+            for v in n["values"]:
+                scan(v)
+        elif nk == "between":
+            scan(n["expr"])
+            scan(n["low"])
+            scan(n["high"])
+        elif nk == "call":
+            for a in n["args"]:
+                scan(a)
+            if n.get("where"):
+                scan(n["where"])
+            for g in n.get("group_by") or []:
+                scan(g)
+        elif nk == "cases":
+            for c, v in n["branches"]:
+                scan(c)
+                scan(v)
+            if n.get("else_val"):
+                scan(n["else_val"])
+        elif nk == "implication":
+            scan(n["cond"])
+            scan(n["body"])
+
+    scan(root)
+    ambiguous = {col for col, srcs in sources_by_col.items() if len(srcs) > 1}
+
+    def has_tall(n: Record) -> bool:
+        nk = n["kind"]
+        if nk == "cases":
+            return True
+        if nk == "binary":
+            return n["op"] == "/" or has_tall(n["left"]) or has_tall(n["right"])
+        if nk == "unary":
+            return has_tall(n["expr"])
+        if nk == "call":
+            return any(has_tall(a) for a in n["args"])
+        return False
+
+    def plain_len(n: Record) -> int:
+        nk = n["kind"]
+        if nk == "num":
+            return len(n["value"])
+        if nk == "str":
+            return len(n["value"]) + 2
+        if nk == "const":
+            return int(n["len"])
+        if nk == "ident":
+            qual = (
+                f"{n['qualifiers'][-1]}."
+                if n["name"].casefold() in ambiguous and n["qualifiers"]
+                else ""
+            )
+            return len(qual) + len(n["name"])
+        if nk == "unary":
+            return 2 + plain_len(n["expr"])
+        if nk == "binary":
+            return plain_len(n["left"]) + 3 + plain_len(n["right"])
+        if nk == "in_list":
+            return plain_len(n["expr"]) + 5 + sum(plain_len(v) + 2 for v in n["values"])
+        if nk == "between":
+            return plain_len(n["low"]) + plain_len(n["expr"]) + plain_len(n["high"]) + 6
+        if nk == "call":
+            base = len(n["name"]) + 2 + sum(plain_len(a) + 2 for a in n["args"])
+            return base + (7 + plain_len(n["where"]) if n.get("where") else 0)
+        if nk == "cases":
+            total = sum(plain_len(c) + plain_len(v) + 8 for c, v in n["branches"])
+            return total + (plain_len(n["else_val"]) + 10 if n.get("else_val") else 0)
+        if nk == "implication":
+            return plain_len(n["cond"]) + 4 + plain_len(n["body"])
+        return 0
+
+    def prec(n: Record) -> int:
+        nk = n["kind"]
+        if nk == "implication":
+            return 0
+        if nk == "binary":
+            bop = n["op"]
+            if bop == "or":
+                return 1
+            if bop == "and":
+                return 2
+            if bop in ("=", "!=", "<", "<=", ">", ">="):
+                return 3
+            if bop in ("+", "-"):
+                return 4
+            if bop == "*":
+                return 5
+            if bop == "/":
+                return 7
+            return 3
+        if nk in ("in_list", "between"):
+            return 3
+        if nk == "unary":
+            return 6
+        return 7
+
+    op_map = {
+        "or": r"\lor",
+        "and": r"\land",
+        "=": "=",
+        "!=": r"\ne",
+        "<": "<",
+        "<=": r"\le",
+        ">": ">",
+        ">=": r"\ge",
+        "+": "+",
+        "-": "-",
+        "*": r"\cdot",
+        "/": "/",
+    }
+
+    def wrap(tex: str, inner: Record) -> str:
+        return rf"\left({tex}\right)" if has_tall(inner) else f"({tex})"
+
+    def render_child(child: Record, parent_prec: int, right_of_sub: bool = False) -> str:
+        cp = prec(child)
+        tex = render(child, False)
+        if cp < parent_prec:
+            return wrap(tex, child)
+        if right_of_sub and cp == parent_prec and child["kind"] == "binary":
+            return wrap(tex, child)
+        return tex
+
+    def flatten_additive(n: Record) -> list[tuple[str, Record]]:
+        if n["kind"] == "binary" and n["op"] in ("+", "-"):
+            return flatten_additive(n["left"]) + [(n["op"], n["right"])]
+        return [("", n)]
+
+    def render(n: Record, top: bool) -> str:
+        nk = n["kind"]
+        if nk == "num":
+            return str(n["value"])
+        if nk == "str":
+            return rf"\text{{‘{_escape_latex_text(n['value'])}’}}"
+        if nk == "const":
+            return str(n["latex"])
+        if nk == "ident":
+            qual = (
+                f"{n['qualifiers'][-1]}."
+                if n["name"].casefold() in ambiguous and n["qualifiers"]
+                else ""
+            )
+            tex = rf"\mathrm{{{_escape_math_ident(qual + n['name'])}}}"
+            if n.get("index_args"):
+                ix_tex = ", ".join(render(a, False) for a in n["index_args"])
+                tex += rf"\left[{ix_tex}\right]"
+            return tex
+        if nk == "unary":
+            inner = render_child(n["expr"], 6)
+            return rf"\neg {inner}" if n["op"] == "not" else f"-{inner}"
+        if nk == "in_list":
+            lhs = render_child(n["expr"], 3)
+            sym = r"\notin" if n.get("negated") else r"\in"
+            vals = r",\, ".join(render(v, False) for v in n["values"])
+            return rf"{lhs} {sym} \left\{{{vals}\right\}}"
+        if nk == "between":
+            return (
+                f"{render_child(n['low'], 3)} \\le "
+                f"{render_child(n['expr'], 3)} \\le "
+                f"{render_child(n['high'], 3)}"
+            )
+        if nk == "call":
+            fn = rf"\operatorname{{{_escape_math_ident(n['name'].upper())}}}"
+            prefix = r"\mathrm{DISTINCT}\; " if n.get("distinct") else ""
+            args_tex = ", ".join(render(a, False) for a in n["args"])
+            core = (
+                rf"{fn}\!\left({prefix}{args_tex}\right)"
+                if any(has_tall(a) for a in n["args"])
+                else f"{fn}({prefix}{args_tex})"
+            )
+            if n.get("where"):
+                core += rf" \;\text{{where}}\; {render(n['where'], False)}"
+            if n.get("group_by"):
+                gb = ", ".join(render(g, False) for g in n["group_by"])
+                core += rf" \;\text{{by}}\; {gb}"
+            return core
+        if nk == "cases":
+            rows = [
+                rf"{render(v, False)}, & \text{{if }} {render(c, False)}"
+                for c, v in n["branches"]
+            ]
+            if n.get("else_val") is not None:
+                rows.append(rf"{render(n['else_val'], False)}, & \text{{otherwise}}")
+            body_rows = " \\\\\n".join(rows)
+            return f"\\begin{{cases}}\n{body_rows}\n\\end{{cases}}"
+        if nk == "implication":
+            c_tex = render(n["cond"], False)
+            b_tex = render(n["body"], False)
+            if top and plain_len(n) > 52:
+                return (
+                    f"\\begin{{aligned}}\n"
+                    f"&\\text{{if }} {c_tex} \\\\\n"
+                    f"&\\implies\\; {b_tex}\n"
+                    f"\\end{{aligned}}"
+                )
+            return rf"{c_tex} \implies {b_tex}"
+        if nk == "binary":
+            op = n["op"]
+            if top and op in ("or", "and"):
+                chain = _flatten_binary(n, op)
+                if len(chain) >= 2 and (plain_len(n) > 46 or len(chain) >= 3):
+                    p = prec(n)
+                    sym = op_map[op]
+                    lines = [
+                        f"&{render_child(t, p)}"
+                        if i == 0
+                        else f"{sym}\\; &{render_child(t, p)}"
+                        for i, t in enumerate(chain)
+                    ]
+                    joined = " \\\\\n".join(lines)
+                    return f"\\begin{{aligned}}\n{joined}\n\\end{{aligned}}"
+            if top and op in ("+", "-"):
+                terms = flatten_additive(n)
+                if len(terms) >= 2 and plain_len(n) > 70:
+                    lines = [
+                        f"&{render_child(t, 4)}"
+                        if i == 0
+                        else f"{sgn}\\; &{render_child(t, 4, right_of_sub=(sgn == '-'))}"
+                        for i, (sgn, t) in enumerate(terms)
+                    ]
+                    joined = " \\\\\n".join(lines)
+                    return f"\\begin{{aligned}}\n{joined}\n\\end{{aligned}}"
+            if op == "/":
+                return rf"\frac{{{render(n['left'], False)}}}{{{render(n['right'], False)}}}"
+            p = prec(n)
+            lhs = render_child(n["left"], p)
+            rhs = render_child(n["right"], p, right_of_sub=(op == "-"))
+            return f"{lhs} {op_map.get(op, op)} {rhs}"
         return ""
+
+    return render(root, True)
+
+
+def _formula_to_latex(formula: str) -> str:
+    """Produce precedence-aware KaTeX with piecewise cases and aligned predicates."""
+    if not formula or not formula.strip():
+        return ""
+    tokens = _tokenize_formula(formula.strip())
+    if tokens:
+        ast = _FormulaAstParser(tokens).parse()
+        if ast is not None:
+            return _emit_formula_ast_latex(_normalize_formula_ast(ast))
     tex = re.sub(
         r"(?<!\\)\b([A-Za-z_][A-Za-z0-9_.]*)\b(?!\s*\()",
         lambda m: r"\mathrm{" + m.group(1).replace("_", r"\_") + "}",
@@ -1135,12 +1867,14 @@ def extract_calculations(
             if len(options) == 1 and options[0] not in deps:
                 deps.append(options[0])
 
+        structured_latex = _formula_to_latex(formula) if formula else ""
         latex = str(
-            item.get("latex")
+            structured_latex
+            or item.get("latex")
             or (
                 _render_ir(item.get("expr_ir") or expr, [], math_mode=True)
                 if rendered and not item.get("condition")
-                else _formula_to_latex(formula)
+                else ""
             )
         )
         output.append(

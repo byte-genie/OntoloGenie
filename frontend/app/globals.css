@@ -1002,3 +1002,46 @@ input:-webkit-autofill:focus {
 		var(--color-surface-text-edit)
 	);
 }
+
+/* ── KaTeX Semantic Formula Blocks (FormulaBlock.tsx) ────────────────── */
+.og-katex-formula .katex {
+	font-size: 1.02em;
+	color: var(--color-heading);
+}
+
+.og-katex-formula .katex-display {
+	margin: 0;
+	text-align: left;
+}
+
+.og-katex-formula .katex-display > .katex {
+	text-align: left;
+}
+
+.og-katex-formula.og-katex-compact {
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+.og-katex-formula.og-katex-compact .katex {
+	font-size: 0.98em;
+}
+
+.og-katex-formula .katex a.og-katex-ref-link {
+	color: var(--color-link);
+	cursor: pointer;
+	text-decoration: underline;
+	text-decoration-style: dotted;
+	text-underline-offset: 3px;
+	border-radius: 3px;
+	transition:
+		background-color 0.12s ease,
+		color 0.12s ease;
+}
+
+.og-katex-formula .katex a.og-katex-ref-link:hover,
+.og-katex-formula .katex a.og-katex-ref-link:focus-visible {
+	color: var(--color-link-hover);
+	background-color: var(--color-link-hover-bg);
+	text-decoration-style: solid;
+}
