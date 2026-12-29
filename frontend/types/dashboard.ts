@@ -21,7 +21,20 @@ export type DashboardTile = {
 };
 
 export type DashboardDocument = {
+	id: string;
 	title: string;
 	updatedAt: string;
 	tiles: DashboardTile[];
+};
+
+export type DashboardStore = {
+	activeDashboardId: string;
+	dashboards: DashboardDocument[];
+};
+
+export type DashboardApiResponse = {
+	activeDashboardId: string;
+	dashboards: DashboardDocument[];
+	dashboard: DashboardDocument;
+	tile?: DashboardTile;
 };

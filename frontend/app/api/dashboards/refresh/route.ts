@@ -6,7 +6,11 @@ import { withPermission } from '@/auth/with-auth';
 import { PROXY_CACHE_CONTROL } from '@/auth/proxy-backend';
 import { buildInternalIdentityHeaders } from '@/lib/internalIdentity';
 import type { DashboardTile } from '@/types/dashboard';
-import { readUserDashboard, writeUserDashboard } from '../route';
+import {
+	readUserDashboardStore,
+	resolveTargetDashboard,
+	writeUserDashboardStore,
+} from '../route';
 
 const PYTHON_API_URL = process.env.PYTHON_API_URL ?? 'http://127.0.0.1:3101';
 
@@ -117,7 +121,10 @@ async function runStatelessTileQuery(
 	}
 
 	const answer = resultEvent.answer;
-	const parsed = parseStructuredAnswer(answer.response || '', answer.sql_code || latestSql || undefined);
+	const parsed = parseStructuredAnswer(
+		answer.response || '',
+		answer.sql_code || latestSql || undefined,
+	);
 	const rawDbRows = answer.sql_response_from_db;
 
 	let chartContent: string | null = null;
@@ -163,6 +170,7 @@ async function runStatelessTileQuery(
 
 export const POST = withPermission({ catalog: ['read'] })(async (req, { user }) => {
 	const body = (await req.json()) as {
+		dashboardId?: string;
 		tileId?: string;
 		question?: string;
 		title?: string;
@@ -170,11 +178,12 @@ export const POST = withPermission({ catalog: ['read'] })(async (req, { user }) 
 		width?: 'half' | 'full';
 	};
 
-	const current = await readUserDashboard(user.id);
+	const store = await readUserDashboardStore(user.id);
+	const targetDashboard = resolveTargetDashboard(store, body.dashboardId);
 
 	// Mode A: Refresh an existing tile by ID
 	if (body.tileId) {
-		const existing = current.tiles.find((t) => t.id === body.tileId);
+		const existing = targetDashboard.tiles.find((t) => t.id === body.tileId);
 		if (!existing) {
 			return NextResponse.json(
 				{ message: 'Tile not found.' },
@@ -182,7 +191,12 @@ export const POST = withPermission({ catalog: ['read'] })(async (req, { user }) 
 			);
 		}
 		try {
-			const fresh = await runStatelessTileQuery(user.id, existing.question, existing.targetDb);
+			const fresh = await runStatelessTileQuery(
+				user.id,
+				existing.question,
+				existing.targetDb,
+			);
+			const now = new Date().toISOString();
 			const updatedTile: DashboardTile = {
 				...existing,
 				chartContent: fresh.chartContent,
@@ -192,14 +206,29 @@ export const POST = withPermission({ catalog: ['read'] })(async (req, { user }) 
 				assumptions: fresh.assumptions,
 				thoughts: fresh.thoughts,
 				targetDb: fresh.resolvedDb,
-				updatedAt: new Date().toISOString(),
+				updatedAt: now,
 			};
-			const saved = await writeUserDashboard(user.id, {
-				...current,
-				tiles: current.tiles.map((t) => (t.id === existing.id ? updatedTile : t)),
+			const saved = await writeUserDashboardStore(user.id, {
+				activeDashboardId: targetDashboard.id,
+				dashboards: store.dashboards.map((d) =>
+					d.id === targetDashboard.id
+						? {
+								...d,
+								updatedAt: now,
+								tiles: d.tiles.map((t) =>
+									t.id === existing.id ? updatedTile : t,
+								),
+							}
+						: d,
+				),
 			});
 			return NextResponse.json(
-				{ dashboard: saved, tile: updatedTile },
+				{
+					activeDashboardId: saved.activeDashboardId,
+					dashboards: saved.dashboards,
+					dashboard: resolveTargetDashboard(saved, targetDashboard.id),
+					tile: updatedTile,
+				},
 				{ headers: { 'Cache-Control': PROXY_CACHE_CONTROL } },
 			);
 		} catch (err) {
@@ -210,7 +239,7 @@ export const POST = withPermission({ catalog: ['read'] })(async (req, { user }) 
 		}
 	}
 
-	// Mode B: Ask & Pin a brand-new question directly onto the dashboard
+	// Mode B: Ask & Pin a brand-new question directly onto the target dashboard
 	const q = body.question?.trim();
 	if (!q) {
 		return NextResponse.json(
@@ -237,12 +266,21 @@ export const POST = withPermission({ catalog: ['read'] })(async (req, { user }) 
 			createdAt: now,
 			updatedAt: now,
 		};
-		const saved = await writeUserDashboard(user.id, {
-			...current,
-			tiles: [...current.tiles, newTile],
+		const saved = await writeUserDashboardStore(user.id, {
+			activeDashboardId: targetDashboard.id,
+			dashboards: store.dashboards.map((d) =>
+				d.id === targetDashboard.id
+					? { ...d, updatedAt: now, tiles: [...d.tiles, newTile] }
+					: d,
+			),
 		});
 		return NextResponse.json(
-			{ dashboard: saved, tile: newTile },
+			{
+				activeDashboardId: saved.activeDashboardId,
+				dashboards: saved.dashboards,
+				dashboard: resolveTargetDashboard(saved, targetDashboard.id),
+				tile: newTile,
+			},
 			{ headers: { 'Cache-Control': PROXY_CACHE_CONTROL } },
 		);
 	} catch (err) {

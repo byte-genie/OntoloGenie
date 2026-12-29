@@ -6,8 +6,9 @@
 
 import Link from 'next/link';
 import { Hint } from '@/common/Hint';
-import { Fragment, useId, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ChatMessage } from '@/types/chat';
+import type { DashboardApiResponse, DashboardDocument } from '@/types/dashboard';
 import { Button, CopyButton } from '@/common/Button';
 import { ButtonTheme, Size } from '@/enums/button';
 import { formatDate } from '@/common/date';
@@ -308,7 +309,23 @@ export const MessageBubble = ({
 	const isUser = message.role === 'user';
 	const [outerDetailsExpanded, setOuterDetailsExpanded] = useState(false);
 	const [pinState, setPinState] = useState<'idle' | 'saving' | 'pinned'>('idle');
+	const [pinMenuOpen, setPinMenuOpen] = useState(false);
+	const [availableDashboards, setAvailableDashboards] = useState<DashboardDocument[]>([]);
+	const [newDashInput, setNewDashInput] = useState('');
+	const [pinnedTarget, setPinnedTarget] = useState<{ id: string; title: string } | null>(null);
+	const pinMenuRef = useRef<HTMLDivElement>(null);
 	const outerDetailsId = useId();
+
+	useEffect(() => {
+		if (!pinMenuOpen) return undefined;
+		const onOutside = (ev: MouseEvent) => {
+			if (pinMenuRef.current && !pinMenuRef.current.contains(ev.target as Node)) {
+				setPinMenuOpen(false);
+			}
+		};
+		document.addEventListener('mousedown', onOutside);
+		return () => document.removeEventListener('mousedown', onOutside);
+	}, [pinMenuOpen]);
 	const parsedTable = useMemo(() => parseSqlResponse(message.sqlResponse), [message.sqlResponse]);
 
 	const singleCellResult = useMemo<SingleCellResult | null>(() => {
@@ -412,8 +429,25 @@ export const MessageBubble = ({
 
 	const canPinToDashboard = !isUser && (showCharts || showQueryResults);
 
-	const handlePinToDashboard = async () => {
+	const openPinMenu = async () => {
+		setPinMenuOpen((prev) => !prev);
+		try {
+			const res = await fetch('/api/dashboards', { credentials: 'same-origin' });
+			if (res.ok) {
+				const data = (await res.json()) as DashboardApiResponse;
+				setAvailableDashboards(data.dashboards ?? []);
+			}
+		} catch {
+			// ignore
+		}
+	};
+
+	const handlePinToDashboard = async (opts?: {
+		dashboardId?: string;
+		newDashboardTitle?: string;
+	}) => {
 		if (pinState === 'saving') return;
+		setPinMenuOpen(false);
 		setPinState('saving');
 		const detailsTurn = pairedDetailsMessage
 			? parseStructuredTurn(
@@ -431,6 +465,8 @@ export const MessageBubble = ({
 				credentials: 'same-origin',
 				body: JSON.stringify({
 					id: message.id,
+					dashboardId: opts?.dashboardId,
+					newDashboardTitle: opts?.newDashboardTitle,
 					title: shortTitle,
 					question: cleanQ,
 					targetDb: targetDb ?? null,
@@ -444,6 +480,12 @@ export const MessageBubble = ({
 				}),
 			});
 			if (res.ok) {
+				const payload = (await res.json()) as DashboardApiResponse;
+				setPinnedTarget({
+					id: payload.dashboard.id,
+					title: payload.dashboard.title,
+				});
+				setNewDashInput('');
 				setPinState('pinned');
 			} else {
 				setPinState('idle');
@@ -570,25 +612,99 @@ export const MessageBubble = ({
 				}`}
 			>
 				{canPinToDashboard && (
-					<div className="mb-2 flex items-center justify-end gap-2">
+					<div ref={pinMenuRef} className="relative mb-2 flex items-center justify-end gap-2">
 						{pinState === 'pinned' ? (
 							<Link
-								href="/dashboards"
+								href={
+									pinnedTarget
+										? `/dashboards?id=${encodeURIComponent(pinnedTarget.id)}`
+										: '/dashboards'
+								}
 								className="inline-flex items-center gap-1 rounded-lg border border-divider bg-surface-default px-2.5 py-1 text-xs font-semibold text-action-text no-underline hover:bg-surface-system"
 							>
 								<Icon name={IconName.Check} className="h-3.5 w-3.5" />
-								Pinned · View Dashboard ↗
+								Pinned{pinnedTarget ? ` to "${pinnedTarget.title}"` : ''} · View ↗
 							</Link>
 						) : (
-							<button
-								type="button"
-								disabled={pinState === 'saving'}
-								onClick={() => void handlePinToDashboard()}
-								className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-divider bg-surface-default px-2.5 py-1 text-xs font-semibold text-heading transition-colors hover:bg-surface-system disabled:opacity-50"
-							>
-								<Icon name={IconName.BiElements} className="h-3.5 w-3.5 text-action-text" />
-								{pinState === 'saving' ? 'Pinning…' : 'Pin to Dashboard'}
-							</button>
+							<>
+								<button
+									type="button"
+									disabled={pinState === 'saving'}
+									aria-expanded={pinMenuOpen}
+									onClick={() => void openPinMenu()}
+									className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-divider bg-surface-default px-2.5 py-1 text-xs font-semibold text-heading transition-colors hover:bg-surface-system disabled:opacity-50"
+								>
+									<Icon
+										name={IconName.BiElements}
+										className="h-3.5 w-3.5 text-action-text"
+									/>
+									{pinState === 'saving' ? 'Pinning…' : 'Pin to Dashboard'}
+									<span className="text-[9px] text-secondary">▼</span>
+								</button>
+
+								{pinMenuOpen && (
+									<div className="absolute top-8 right-0 z-40 w-64 rounded-xl border border-divider bg-surface-default p-2 text-xs shadow-xl">
+										<div className="px-2 py-1 text-[10px] font-bold tracking-wide text-secondary uppercase">
+											Select Dashboard
+										</div>
+										<div className="max-h-40 overflow-y-auto">
+											{(availableDashboards.length > 0
+												? availableDashboards
+												: [
+														{
+															id: 'default',
+															title: 'Executive BI Dashboard',
+															updatedAt: '',
+															tiles: [],
+														},
+													]
+											).map((d) => (
+												<button
+													key={d.id}
+													type="button"
+													onClick={() =>
+														void handlePinToDashboard({
+															dashboardId: d.id,
+														})
+													}
+													className="flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-1.5 text-left font-medium text-heading hover:bg-surface-header"
+												>
+													<span className="truncate">{d.title}</span>
+													<span className="ml-2 shrink-0 text-[10px] text-secondary">
+														{d.tiles.length}{' '}
+														{d.tiles.length === 1 ? 'tile' : 'tiles'}
+													</span>
+												</button>
+											))}
+										</div>
+										<form
+											onSubmit={(e) => {
+												e.preventDefault();
+												if (!newDashInput.trim()) return;
+												void handlePinToDashboard({
+													newDashboardTitle: newDashInput.trim(),
+												});
+											}}
+											className="mt-1.5 flex items-center gap-1 border-t border-divider pt-2"
+										>
+											<input
+												type="text"
+												value={newDashInput}
+												onChange={(e) => setNewDashInput(e.target.value)}
+												placeholder="+ New dashboard…"
+												className="h-7 min-w-0 flex-1 rounded-md border border-divider bg-surface-system px-2 text-xs text-heading outline-none focus:border-action"
+											/>
+											<button
+												type="submit"
+												disabled={!newDashInput.trim()}
+												className="h-7 shrink-0 cursor-pointer rounded-md bg-action px-2.5 text-[11px] font-semibold text-on-main hover:bg-action-fill-hover disabled:opacity-40"
+											>
+												Create
+											</button>
+										</form>
+									</div>
+								)}
+							</>
 						)}
 					</div>
 				)}

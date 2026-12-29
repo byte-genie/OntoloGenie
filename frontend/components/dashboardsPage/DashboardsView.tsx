@@ -4,6 +4,7 @@
 'use client';
 
 import Link from 'next/link';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FormulaBlock } from '@/common/FormulaBlock';
 import { SqlBlock } from '@/common/SqlBlock';
@@ -17,7 +18,11 @@ import type {
 	PortableSemanticModel,
 } from '@/components/explorationPage/SemanticSwimlaneGraph';
 import { parseSqlResponse } from '@/lib/parseSqlResponse';
-import type { DashboardDocument, DashboardTile } from '@/types/dashboard';
+import type {
+	DashboardApiResponse,
+	DashboardDocument,
+	DashboardTile,
+} from '@/types/dashboard';
 
 const STARTER_BI_PROMPTS: { id: string; label: string; prompt: string }[] = [
 	{
@@ -119,6 +124,12 @@ const matchSemanticLineage = (
 };
 
 export const DashboardsView = () => {
+	const router = useRouter();
+	const pathname = usePathname();
+	const searchParams = useSearchParams();
+	const urlDashId = searchParams.get('id');
+
+	const [dashboards, setDashboards] = useState<DashboardDocument[]>([]);
 	const [dashboard, setDashboard] = useState<DashboardDocument | null>(null);
 	const [semanticModel, setSemanticModel] = useState<PortableSemanticModel | null>(null);
 	const [loading, setLoading] = useState(true);
@@ -126,6 +137,8 @@ export const DashboardsView = () => {
 
 	const [editingTitle, setEditingTitle] = useState(false);
 	const [titleDraft, setTitleDraft] = useState('');
+	const [creatingNew, setCreatingNew] = useState(false);
+	const [newDashName, setNewDashName] = useState('');
 	const [questionInput, setQuestionInput] = useState('');
 	const [addingTile, setAddingTile] = useState(false);
 	const [refreshingIds, setRefreshingIds] = useState<Set<string>>(() => new Set());
@@ -133,36 +146,109 @@ export const DashboardsView = () => {
 	const [inspectedTileId, setInspectedTileId] = useState<string | null>(null);
 	const [drawerTab, setDrawerTab] = useState<'derivation' | 'lineage'>('derivation');
 
-	const loadAll = useCallback(async () => {
-		setLoading(true);
-		setError(null);
-		try {
-			const [dashRes, modelRes] = await Promise.all([
-				fetch('/api/dashboards', { credentials: 'same-origin' }),
-				fetch('/api/exploration/semantic-model', { credentials: 'same-origin' }),
-			]);
-			if (!dashRes.ok) throw new Error(`Failed to load dashboard (${dashRes.status})`);
-			const dashData = (await dashRes.json()) as DashboardDocument;
-			setDashboard(dashData);
-			setTitleDraft(dashData.title);
-			if (modelRes.ok) {
-				setSemanticModel((await modelRes.json()) as PortableSemanticModel);
-			}
-		} catch (err) {
-			setError(err instanceof Error ? err.message : 'Could not load dashboard');
-		} finally {
-			setLoading(false);
-		}
+	const applyApiResponse = useCallback((payload: DashboardApiResponse) => {
+		setDashboards(payload.dashboards);
+		setDashboard(payload.dashboard);
+		setTitleDraft(payload.dashboard.title);
 	}, []);
 
+	const syncUrlId = useCallback(
+		(nextId: string) => {
+			const params = new URLSearchParams(searchParams.toString());
+			params.set('id', nextId);
+			router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+		},
+		[pathname, router, searchParams],
+	);
+
+	const loadAll = useCallback(
+		async (targetId?: string | null) => {
+			setLoading(true);
+			setError(null);
+			try {
+				const qs = targetId ? `?dashboardId=${encodeURIComponent(targetId)}` : '';
+				const [dashRes, modelRes] = await Promise.all([
+					fetch(`/api/dashboards${qs}`, { credentials: 'same-origin' }),
+					fetch('/api/exploration/semantic-model', { credentials: 'same-origin' }),
+				]);
+				if (!dashRes.ok) throw new Error(`Failed to load dashboard (${dashRes.status})`);
+				const dashData = (await dashRes.json()) as DashboardApiResponse;
+				applyApiResponse(dashData);
+				if (modelRes.ok) {
+					setSemanticModel((await modelRes.json()) as PortableSemanticModel);
+				}
+			} catch (err) {
+				setError(err instanceof Error ? err.message : 'Could not load dashboard');
+			} finally {
+				setLoading(false);
+			}
+		},
+		[applyApiResponse],
+	);
+
 	useEffect(() => {
-		void loadAll();
-	}, [loadAll]);
+		void loadAll(urlDashId);
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [urlDashId]);
 
 	const activeDbName = useMemo(
 		() => semanticModel?.entities?.[0]?.database ?? null,
 		[semanticModel],
 	);
+
+	const handleSelectDashboard = async (targetId: string) => {
+		if (dashboard?.id === targetId) return;
+		setInspectedTileId(null);
+		setEditingTitle(false);
+		const found = dashboards.find((d) => d.id === targetId);
+		if (found) {
+			setDashboard(found);
+			setTitleDraft(found.title);
+		}
+		syncUrlId(targetId);
+		const res = await fetch('/api/dashboards', {
+			method: 'PUT',
+			headers: { 'Content-Type': 'application/json' },
+			credentials: 'same-origin',
+			body: JSON.stringify({ activeDashboardId: targetId }),
+		});
+		if (res.ok) {
+			applyApiResponse((await res.json()) as DashboardApiResponse);
+		}
+	};
+
+	const handleCreateDashboard = async () => {
+		const name =
+			newDashName.trim() || `Dashboard ${dashboards.length + 1}`;
+		setCreatingNew(false);
+		setNewDashName('');
+		setInspectedTileId(null);
+		const res = await fetch('/api/dashboards', {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			credentials: 'same-origin',
+			body: JSON.stringify({ action: 'create', title: name }),
+		});
+		if (res.ok) {
+			const payload = (await res.json()) as DashboardApiResponse;
+			applyApiResponse(payload);
+			syncUrlId(payload.dashboard.id);
+		}
+	};
+
+	const handleDeleteCurrentDashboard = async () => {
+		if (!dashboard) return;
+		setInspectedTileId(null);
+		const res = await fetch(
+			`/api/dashboards?dashboardId=${encodeURIComponent(dashboard.id)}&deleteDashboard=true`,
+			{ method: 'DELETE', credentials: 'same-origin' },
+		);
+		if (res.ok) {
+			const payload = (await res.json()) as DashboardApiResponse;
+			applyApiResponse(payload);
+			syncUrlId(payload.dashboard.id);
+		}
+	};
 
 	const handleSaveTitle = async () => {
 		setEditingTitle(false);
@@ -175,10 +261,10 @@ export const DashboardsView = () => {
 			method: 'PUT',
 			headers: { 'Content-Type': 'application/json' },
 			credentials: 'same-origin',
-			body: JSON.stringify({ title: trimmed }),
+			body: JSON.stringify({ dashboardId: dashboard.id, title: trimmed }),
 		});
 		if (res.ok) {
-			setDashboard((await res.json()) as DashboardDocument);
+			applyApiResponse((await res.json()) as DashboardApiResponse);
 		}
 	};
 
@@ -193,19 +279,19 @@ export const DashboardsView = () => {
 				headers: { 'Content-Type': 'application/json' },
 				credentials: 'same-origin',
 				body: JSON.stringify({
+					dashboardId: dashboard?.id,
 					question: q,
 					title: customTitle,
 					targetDb: activeDbName,
 				}),
 			});
-			const body = (await res.json()) as {
-				dashboard?: DashboardDocument;
+			const body = (await res.json()) as Partial<DashboardApiResponse> & {
 				message?: string;
 			};
-			if (!res.ok || !body.dashboard) {
+			if (!res.ok || !body.dashboard || !body.dashboards) {
 				throw new Error(body.message || `Query failed (${res.status})`);
 			}
-			setDashboard(body.dashboard);
+			applyApiResponse(body as DashboardApiResponse);
 			if (!promptText) setQuestionInput('');
 		} catch (err) {
 			setError(err instanceof Error ? err.message : 'Failed to run BI query');
@@ -222,16 +308,15 @@ export const DashboardsView = () => {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
 				credentials: 'same-origin',
-				body: JSON.stringify({ tileId }),
+				body: JSON.stringify({ dashboardId: dashboard?.id, tileId }),
 			});
-			const body = (await res.json()) as {
-				dashboard?: DashboardDocument;
+			const body = (await res.json()) as Partial<DashboardApiResponse> & {
 				message?: string;
 			};
-			if (!res.ok || !body.dashboard) {
+			if (!res.ok || !body.dashboard || !body.dashboards) {
 				throw new Error(body.message || `Refresh failed (${res.status})`);
 			}
-			setDashboard(body.dashboard);
+			applyApiResponse(body as DashboardApiResponse);
 		} catch (err) {
 			setError(err instanceof Error ? err.message : 'Failed to refresh tile');
 		} finally {
@@ -262,20 +347,23 @@ export const DashboardsView = () => {
 			method: 'PUT',
 			headers: { 'Content-Type': 'application/json' },
 			credentials: 'same-origin',
-			body: JSON.stringify({ tiles: nextTiles }),
+			body: JSON.stringify({ dashboardId: dashboard.id, tiles: nextTiles }),
 		});
-		if (res.ok) setDashboard((await res.json()) as DashboardDocument);
+		if (res.ok) applyApiResponse((await res.json()) as DashboardApiResponse);
 	};
 
 	const handleDeleteTile = async (tileId: string) => {
 		if (!dashboard) return;
 		if (inspectedTileId === tileId) setInspectedTileId(null);
-		const res = await fetch(`/api/dashboards?tileId=${encodeURIComponent(tileId)}`, {
-			method: 'DELETE',
-			credentials: 'same-origin',
-		});
+		const res = await fetch(
+			`/api/dashboards?dashboardId=${encodeURIComponent(dashboard.id)}&tileId=${encodeURIComponent(tileId)}`,
+			{
+				method: 'DELETE',
+				credentials: 'same-origin',
+			},
+		);
 		if (res.ok) {
-			setDashboard((await res.json()) as DashboardDocument);
+			applyApiResponse((await res.json()) as DashboardApiResponse);
 		}
 	};
 
@@ -309,6 +397,81 @@ export const DashboardsView = () => {
 			{/* Top Executive BI Header */}
 			<header className="border-b border-divider bg-surface-default px-6 py-4">
 				<div className="mx-auto flex max-w-7xl flex-col gap-3.5">
+					{/* Multi-Dashboard Switcher & Creator Strip */}
+					<div className="flex flex-wrap items-center gap-2 border-b border-divider pb-3">
+						{dashboards.map((d) => {
+							const active = d.id === dashboard?.id;
+							return (
+								<button
+									key={d.id}
+									type="button"
+									onClick={() => void handleSelectDashboard(d.id)}
+									className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
+										active
+											? 'border-action bg-action-selected text-action-text'
+											: 'border-divider bg-surface-system text-body hover:bg-surface-header hover:text-heading'
+									}`}
+								>
+									<Icon name={IconName.BiElements} className="h-3.5 w-3.5" />
+									<span>{d.title}</span>
+									<span className="rounded-full bg-surface-default/80 px-1.5 py-0.2 text-[10px] text-secondary">
+										{d.tiles.length}
+									</span>
+								</button>
+							);
+						})}
+
+						{creatingNew ? (
+							<form
+								onSubmit={(e) => {
+									e.preventDefault();
+									void handleCreateDashboard();
+								}}
+								className="inline-flex items-center gap-1.5"
+							>
+								<input
+									type="text"
+									autoFocus
+									value={newDashName}
+									onChange={(e) => setNewDashName(e.target.value)}
+									onKeyDown={(e) => {
+										if (e.key === 'Escape') {
+											setCreatingNew(false);
+											setNewDashName('');
+										}
+									}}
+									placeholder="Dashboard name…"
+									className="h-8 w-44 rounded-lg border border-action bg-surface-default px-2.5 text-xs text-heading outline-none"
+								/>
+								<button
+									type="submit"
+									className="h-8 cursor-pointer rounded-lg bg-action px-3 text-xs font-semibold text-on-main hover:bg-action-fill-hover"
+								>
+									Create
+								</button>
+								<button
+									type="button"
+									onClick={() => {
+										setCreatingNew(false);
+										setNewDashName('');
+									}}
+									className="h-8 cursor-pointer rounded-lg border border-divider bg-surface-default px-2.5 text-xs text-secondary hover:text-heading"
+								>
+									Cancel
+								</button>
+							</form>
+						) : (
+							<button
+								type="button"
+								onClick={() => setCreatingNew(true)}
+								className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-dashed border-divider bg-surface-default px-3 py-1.5 text-xs font-semibold text-action-text transition-colors hover:border-action hover:bg-action-light-hover"
+							>
+								<Icon name={IconName.AddPlusSmall} className="h-3.5 w-3.5" />
+								New Dashboard
+							</button>
+						)}
+					</div>
+
 					<div className="flex flex-wrap items-center justify-between gap-3">
 						<div className="flex flex-wrap items-center gap-3">
 							{editingTitle ? (
@@ -379,6 +542,17 @@ export const DashboardsView = () => {
 								<Icon name={IconName.ChatBubble} className="h-4 w-4" />
 								Open Chat
 							</Link>
+							{dashboards.length > 1 && (
+								<button
+									type="button"
+									title="Delete this dashboard"
+									onClick={() => void handleDeleteCurrentDashboard()}
+									className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-divider bg-surface-default px-2.5 py-1.5 text-xs font-semibold text-secondary hover:border-error-bg hover:text-error-text"
+								>
+									<Icon name={IconName.Trash} className="h-4 w-4" />
+									Delete Dashboard
+								</button>
+							)}
 						</div>
 					</div>
 
