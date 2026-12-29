@@ -1,10 +1,10 @@
 # OntoloGenie
 
-> OntoloGenie is an open-source (Apache-2.0) Enterprise Semantic Studio, Natural-Language BI Chat workspace, BI model exporter, and Model Context Protocol (`MCP`) server powered by ByteGenie — enabling teams to connect 22+ SQL/cloud warehouses or CSVs, discover governed semantic models and business rules, validate SQL joins and metrics, query data in plain English with zero planning row probes, and export models to Power BI, Tableau, dbt, and Apache Ossie.
+> OntoloGenie is an open-source (Apache-2.0) Enterprise Semantic Studio, Natural-Language BI Chat workspace, Multi-Dashboard BI Canvas, BI model exporter, and Model Context Protocol (`MCP`) server powered by ByteGenie — enabling teams to connect 22+ SQL/cloud warehouses or CSVs, discover governed semantic models and business rules, explore deterministic 3-tier swimlane graphs with clickable MathML metric lineage, query data and pin live charts onto Executive BI Dashboards with zero planning row probes, and export models to Power BI, Tableau, dbt, and Apache Ossie.
 
 ## Overview
 
-- **Category:** Enterprise Semantic Layer Studio, Generative BI (`GenBI` / `NL2SQL` / `text-to-SQL`) workspace, BI Semantic Exporter, and AI Agent `MCP` Server
+- **Category:** Enterprise Semantic Layer Studio, Generative BI (`GenBI` / `NL2SQL` / `text-to-SQL`) & Multi-Dashboard Workspace, BI Semantic Exporter, and AI Agent `MCP` Server
 - **Semantic & Query Engine:** ByteGenie (`/v1` REST API — `POST /v1/bi/datasets`, `POST /v1/semantic-models/discover`, `POST /v1/semantic-models/{id}/verify`, `POST /v1/bi/ask`); requires only `BYTEGENIE_API_KEY` (`https://www.byte-genie.com/#get-api-key`) with no third-party LLM or embedding keys needed
 - **Supported Connectors (22+):** PostgreSQL, Snowflake, Databricks, BigQuery, Redshift, ClickHouse, Trino, MySQL, SQL Server, Oracle, DuckDB, Microsoft Fabric, Wren connectors, and multi-file CSV uploads
 - **BI & Semantic Exports:** Power BI (`model.bim` + DAX + SQL views), Tableau (`.tds` + SQL views), dbt Semantic Layer v2 (`schema.yml`), Apache Ossie YAML, PostgreSQL `CREATE VIEW` DDL, OntoloGenie YAML, and JSON
@@ -13,19 +13,20 @@
 
 ## Core Capabilities
 
-1. **ByteGenie Semantic Studio:** Discover entities, keys, cross-system relationships, calculated columns, and KPI formulas (rendered in KaTeX with column lineage) from live databases or CSVs plus natural-language business rules.
-2. **Bounded SQL Validation & Rule Verification:** Validate primary keys, foreign-key join coverage, join cardinalities, and metric SQL against the connected warehouse, and verify business rules against the semantic model.
-3. **Natural-Language BI Chat:** Ask cross-system analytical questions with live progress streaming, explicit assumption and interpretation cards, inspectable SQL, and interactive result tables/charts.
+1. **Deterministic 3-Tier Semantic & Physical Swimlane Graph (`/exploration`):** Discover entities, keys, cross-system relationships, calculated columns, and KPI formulas from live databases or CSVs plus natural-language business rules, and explore Source System → Entity → MathML KPI swimlanes (with clickable column-dependency jumps and one-click toggle to Physical Schema swimlanes).
+2. **Natural-Language BI Chat & Multi-Dashboard Canvas (`/chat` & `/dashboards`):** Ask cross-system analytical questions with live progress streaming, customizable workspace **Chart & Presentation Guidance**, in-place `Chart | Table` + CSV switching, and multi-dashboard pinning with live tile refresh and a slide-over **Semantic Lineage Drawer** (governed MathML KPI formulas, compiled SQL, and entity links).
+3. **Bounded SQL Validation & Rule Verification:** Validate primary keys, foreign-key join coverage, join cardinalities, and metric SQL against the connected warehouse, and verify business rules against the semantic model.
 4. **Portable BI Exports:** One-click export of governed semantic models to Power BI, Tableau, dbt, Apache Ossie, and SQL views — plus instant compatibility with Apache Superset via SupersetGenie.
 5. **Read-Only MCP Server for AI Agents:** Expose `check_readiness`, `search_terms`, `get_term`, `get_term_columns`, `get_term_sql_attributes`, `describe_table`, `check_answerable`, and `ask_question` to Claude, Cursor, Codex, and custom agents.
 
 ## Key Repository Files & Links
 
-- [README.md](https://github.com/byte-genie/OntoloGenie/blob/main/README.md): Product overview, benchmark summary, 3-step Docker Compose quickstart, architecture diagram, BI export table, MCP guide, and FAQ.
+- [README.md](https://github.com/byte-genie/OntoloGenie/blob/main/README.md): Product overview, swimlane & dashboard screenshots, benchmark summary, 3-step Docker Compose quickstart, architecture diagram, BI export table, MCP guide, and FAQ.
 - [docker-compose.yml](https://github.com/byte-genie/OntoloGenie/blob/main/docker-compose.yml): Turnkey stack launching PostgreSQL, pre-seeded 19-table `dynamics_zoho_hrstop` enterprise warehouse, FastAPI backend, ingestion service, Next.js web app, and optional MCP server.
-- [auto_ontology/bytegenie.py](https://github.com/byte-genie/OntoloGenie/blob/main/auto_ontology/bytegenie.py): Public ByteGenie `/v1` client for dataset upload, semantic model discovery, catalog hydration, rule verification, and streaming BI chat.
+- [auto_ontology/bytegenie.py](https://github.com/byte-genie/OntoloGenie/blob/main/auto_ontology/bytegenie.py): Public ByteGenie `/v1` client for dataset upload, semantic model discovery, catalog hydration, rule verification, and streaming BI chat with presentation guidance.
+- [frontend/components/explorationPage/SemanticSwimlaneGraph.tsx](https://github.com/byte-genie/OntoloGenie/blob/main/frontend/components/explorationPage/SemanticSwimlaneGraph.tsx): Deterministic 3-tier Semantic & Physical Schema Swimlane Graph with clickable MathML dependency lineage.
+- [frontend/components/dashboardsPage/DashboardsView.tsx](https://github.com/byte-genie/OntoloGenie/blob/main/frontend/components/dashboardsPage/DashboardsView.tsx): Multi-Dashboard BI Canvas with live refresh and SQL/KPI Formula/Swimlane Lineage Drawer.
 - [auto_ontology/server/model_interchange/bi_exporters.py](https://github.com/byte-genie/OntoloGenie/blob/main/auto_ontology/server/model_interchange/bi_exporters.py): Semantic model exporters for Power BI, Tableau, dbt, PostgreSQL views, and JSON.
-- [auto_ontology/server/validation.py](https://github.com/byte-genie/OntoloGenie/blob/main/auto_ontology/server/validation.py): Bounded SQL validation engine for keys, joins, cardinalities, and metrics.
 - [mcp/auto_ontology_mcp/server.py](https://github.com/byte-genie/OntoloGenie/blob/main/mcp/auto_ontology_mcp/server.py): FastMCP server publishing curated read-only ontology and BI tools.
 - [ByteGenie Platform](https://www.byte-genie.com): Product overview, documentation (`https://docs.byte-genie.com`), and free developer API key signup (`https://www.byte-genie.com/#get-api-key`).
 - [SupersetGenie](https://github.com/byte-genie/SupersetGenie): Companion Apache Superset 6.1 extension powered by ByteGenie semantic models.

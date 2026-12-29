@@ -7,10 +7,10 @@ SPDX-License-Identifier: Apache-2.0
 
   <h1>OntoloGenie</h1>
 
-  <h3>Open-Source Enterprise Semantic Studio, BI Chat &amp; MCP Server — Powered by ByteGenie</h3>
+  <h3>Open-Source Enterprise Semantic Studio, Multi-Dashboard BI &amp; MCP Server — Powered by ByteGenie</h3>
 
   <p>
-    Connect enterprise data warehouses and CSVs, discover governed semantic models and business rules with <strong>ByteGenie</strong>, validate joins and metrics against live SQL, chat with your data in plain English, export to <strong>Power BI, Tableau, dbt, and Apache Ossie</strong>, and serve governed business context to AI agents via <strong>MCP</strong>.
+    Connect 22+ enterprise data warehouses and CSVs, discover governed semantic models and business rules with <strong>ByteGenie</strong>, explore deterministic cross-system swimlane graphs with clickable MathML metric lineage, chat with your data and pin live charts onto <strong>Executive BI Dashboards</strong>, export to <strong>Power BI, Tableau, dbt, and Apache Ossie</strong>, and serve governed business context to AI agents via <strong>MCP</strong>.
   </p>
 
   <p>
@@ -45,15 +45,26 @@ SPDX-License-Identifier: Apache-2.0
 
 ## Core Capabilities
 
-1. **ByteGenie Semantic Studio (`/v1` Discovery & Verification):**
+1. **Deterministic 3-Tier Semantic & Physical Swimlane Graph (`/exploration`):**
    - Automatically discover entities, primary/foreign keys, cross-system relationships, calculated columns, and governed KPI measures from connected SQL warehouses or uploaded CSVs paired with natural-language business rules (`POST /v1/bi/datasets` & `POST /v1/semantic-models/discover`).
-   - Inspect interactive entity-relationship graphs, browse typeset KaTeX metric formulas with clickable column lineage, certify glossary terms, and verify business rules (`POST /v1/semantic-models/{id}/verify`).
-2. **Natural-Language BI Chat with Explicit Assumptions (`0` Planning Row Probes):**
-   - Ask complex cross-system questions in plain English with live progress streaming, explicit assumption and interpretation cards, inspectable SQL, interactive charts/tables, and clarification prompts when questions are underspecified — all planned from the governed semantic model without probing live warehouse rows during SQL planning.
+   - Inspect **Source System → Entity Table → KPI / Rule** swimlanes with gutter-routed joins, inline typeset MathML formulas, clickable column-dependency jumps, and one-click toggle to **Physical Schema & Data Objects** swimlanes.
+
+<div align="center">
+  <img src="./docs/assets/semantic-graph.png" width="100%" alt="OntoloGenie 3-tier Semantic Swimlane Graph displaying Microsoft Dynamics 365, Zoho CRM & Desk, and HRStop HRIS entities, routed cross-system joins, and inline MathML KPI cards" />
+</div>
+
+2. **Natural-Language BI Chat & Multi-Dashboard Canvas (`/chat` & `/dashboards`):**
+   - Ask complex cross-system questions in plain English with live progress streaming, explicit assumption and interpretation cards, inspectable SQL, customizable workspace **Chart & Presentation Guidance**, and in-place **`Chart | Table`** + **CSV** switching (`0` exploratory warehouse row probes during planning).
+   - Pin any chart or result table to **multiple named Executive BI Dashboards** (or run **Quick Add** templates directly on `/dashboards`) with live ByteGenie tile refresh and a slide-over **Semantic Lineage Drawer** showing governed MathML KPI formulas, SQL, and source entity links.
+
+<div align="center">
+  <img src="./docs/assets/bi-dashboard.png" width="100%" alt="OntoloGenie Executive BI Dashboard with multi-dashboard tabs, headline KPI summary cards, Chart/Table switcher, and live cross-system bar charts" />
+</div>
+
 3. **22+ Enterprise Data Connectors & Instant CSV Uploads:**
    - Native & Wren-powered connectors for **PostgreSQL, Snowflake, Databricks, BigQuery, Redshift, ClickHouse, Trino, MySQL, SQL Server, Oracle, DuckDB, Microsoft Fabric**, and multi-file CSV uploads.
 4. **Bounded SQL Validation & Portable BI Exports:**
-   - Run automated SQL validation checks over primary-key uniqueness, foreign-key coverage, join cardinalities, and metric expressions, then export governed models directly to **Power BI (`.bim` + SQL views)**, **Tableau (`.tds` + SQL views)**, **dbt Semantic Layer (`schema.yml`)**, **Apache Ossie YAML**, **PostgreSQL Views**, or **JSON**.
+   - Run automated SQL validation checks over primary-key uniqueness, foreign-key coverage, join cardinalities, and metric expressions, verify business rules (`POST /v1/semantic-models/{id}/verify`), and export governed models directly to **Power BI (`.bim` + SQL views)**, **Tableau (`.tds` + SQL views)**, **dbt Semantic Layer (`schema.yml`)**, **Apache Ossie YAML**, **PostgreSQL Views**, or **JSON**.
 5. **Model Context Protocol (`MCP`) Server for AI Agents:**
    - Expose your certified business glossary, table/join lineage, and governed `ask_question` tool to Claude Desktop, Cursor, Codex, and custom agent harnesses over OAuth 2.1 or API tokens.
 
@@ -110,17 +121,17 @@ docker compose up -d --build
 ```
 
 Docker Compose starts `ontologenie-postgres` (`pgvector`), runs schema migrations, **automatically seeds the 19-table `dynamics_zoho_hrstop` enterprise demo warehouse** (Dynamics 365 + Zoho CRM/Desk + HRStop HRIS), ingests the catalog, and launches:
-- **OntoloGenie Web Studio & Chat:** `http://localhost:3000`
+- **OntoloGenie Web Studio, Chat & Dashboards:** `http://localhost:3000`
 - **OntoloGenie Python API:** `http://localhost:3001`
 - **Catalog Ingestion Service:** `http://localhost:3002`
 
 *(Optional: pass `--profile mcp` to also launch the **OntoloGenie MCP Server** on `http://localhost:3003/mcp`.)*
 
-### 3. Build a Semantic Model & Start Chatting
+### 3. Build a Semantic Model, Chat & Pin Dashboards
 
 1. Sign in at **`http://localhost:3000`** using `AUTO_ONTOLOGY_ADMIN_EMAIL` and `AUTO_ONTOLOGY_ADMIN_PASSWORD`.
-2. Open **Settings → Configurations → ByteGenie Semantic Studio**, select `dynamics_zoho_hrstop` (or connect your own warehouse under **Settings → Connections**), optionally add domain rules, and click **Build Semantic Model**.
-3. Explore discovered terms, joins, and KaTeX metric formulas in **Catalog / Discovery**, run **Validate SQL & Joins**, export to Power BI / Tableau / dbt under **Settings → Import & Export**, or switch to **Chat** to ask cross-system analytical questions in plain English.
+2. Open **Settings → Configurations → ByteGenie Semantic Studio**, select `dynamics_zoho_hrstop` (or connect your own warehouse under **Settings → Connections**), optionally add domain rules or customize **Chart & Presentation Guidance**, and click **Discover & Publish**.
+3. Inspect cross-system entity and MathML KPI swimlanes in **Exploration**, ask natural-language BI questions in **Chat**, pin charts onto named **Dashboards** (with full SQL & formula lineage inspection), or export to Power BI / Tableau / dbt under **Settings → Import / Export**.
 
 ---
 
@@ -136,9 +147,9 @@ flowchart LR
 
   subgraph OG["OntoloGenie Workspace (Self-Hosted Docker / K8s)"]
     ING["Catalog Ingestion & SQL Validator"]
-    DB[("Workspace Catalog DB")]
+    DB[("Workspace Catalog & Dashboards DB")]
     API["FastAPI Backend (:3001)"]
-    WEB["Next.js Semantic Studio & BI Chat (:3000)"]
+    WEB["Next.js Studio, BI Chat & Dashboards (:3000)"]
     MCP["MCP Server (:3003)"]
   end
 
@@ -160,7 +171,7 @@ flowchart LR
 
 ## BI & Semantic Layer Exports
 
-Open **Settings → Import & Export** (or call `GET /api/model/export?format=<fmt>`) to export governed semantic models across your analytics stack:
+Open **Settings → Import / Export** (or call `POST /api/model/export`) to export governed semantic models across your analytics stack:
 
 | Export Format | Artifact Produced | Description |
 | :--- | :--- | :--- |
@@ -169,7 +180,7 @@ Open **Settings → Import & Export** (or call `GET /api/model/export?format=<fm
 | **dbt Semantic Layer** (`dbt`) | `ontologenie-dbt.zip` | MetricFlow v2 `schema.yml` defining primary/foreign entities, dimensions, and governed metrics |
 | **Apache Ossie** (`ossie`) | `ossie-model.yaml` / `.zip` | Open Semantic Interchange specification for cross-vendor semantic portability |
 | **PostgreSQL Views** (`sql`) | `ontologenie-sql.zip` | Auditable `CREATE VIEW` DDL statements and metric SQL queries |
-| **OntoloGenie / JSON** (`auto_ontology`, `json`) | `.yaml` / `.json` | Complete lossless workspace backup including entities, joins, and KaTeX calculations |
+| **OntoloGenie / JSON** (`auto_ontology`, `json`) | `.yaml` / `.json` | Complete lossless workspace backup including entities, joins, and MathML/LaTeX calculations |
 
 ---
 
@@ -201,13 +212,19 @@ Connect Claude Desktop, Cursor, Codex, or any MCP-compatible agent to `http://lo
 <details>
 <summary><strong>Do I need OpenAI, Gemini, or NVIDIA API keys to run OntoloGenie?</strong></summary>
 <br/>
-<strong>No.</strong> OntoloGenie runs semantic model discovery, rule verification, and natural-language BI chat through <strong>ByteGenie</strong> using only a <code>BYTEGENIE_API_KEY</code> (<a href="https://www.byte-genie.com/#get-api-key">get a free key</a>). No separate LLM or embedding API keys are required.
+<strong>No.</strong> OntoloGenie runs semantic model discovery, rule verification, natural-language BI chat, and chart planning through <strong>ByteGenie</strong> using only a <code>BYTEGENIE_API_KEY</code> (<a href="https://www.byte-genie.com/#get-api-key">get a free key</a>). No separate LLM or embedding API keys are required.
 </details>
 
 <details>
 <summary><strong>Does ByteGenie probe live database rows during chat query planning?</strong></summary>
 <br/>
 <strong>No.</strong> During chat query planning, ByteGenie compiles SQL plans from your governed semantic model with <strong>0 exploratory SQL row probes</strong> against your warehouse, and OntoloGenie executes the resulting read-only SQL directly against your connected database.
+</details>
+
+<details>
+<summary><strong>How do charts and Executive BI Dashboards work?</strong></summary>
+<br/>
+OntoloGenie sends standing <strong>Chart &amp; Presentation Guidance</strong> (customizable in <strong>Settings → Configurations → ByteGenie Semantic Studio</strong>) with every <code>/v1/bi/ask</code> query so ByteGenie returns structured chart specifications alongside verified SQL, with explicit chart requests in a chat prompt overriding defaults automatically. Users can toggle <strong>Chart | Table</strong> in-place, download CSVs, and pin tiles across multiple named <strong>Dashboards</strong> with live refresh and a slide-over <strong>Semantic Lineage Drawer</strong>.
 </details>
 
 <details>
