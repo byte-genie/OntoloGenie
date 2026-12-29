@@ -81,6 +81,7 @@ async function runStatelessTileQuery(
 			response?: string;
 			sql_code?: string;
 			sql_response_from_db?: unknown;
+			chart_specs?: unknown[];
 			thoughts?: string;
 		};
 		target_db?: string | null;
@@ -142,6 +143,7 @@ async function runStatelessTileQuery(
 				question,
 				sql: parsed.sql || '',
 				sql_response_from_db: rawDbRows,
+				chart_specs: Array.isArray(answer.chart_specs) ? answer.chart_specs : null,
 			}),
 		});
 		if (vizRes.ok) {

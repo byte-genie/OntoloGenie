@@ -9,6 +9,7 @@ import json
 import unittest
 
 from auto_ontology.retrieval.text_to_sql.visualization.deterministic import (
+    compile_bytegenie_chart_specs,
     infer_deterministic_charts,
 )
 
@@ -106,6 +107,39 @@ class DeterministicVisualizationTests(unittest.TestCase):
         kpis = specs[0]["kpis"]
         self.assertTrue(kpis[0]["value"].startswith("$"))
         self.assertFalse(kpis[1]["value"].startswith("$"))
+
+    def test_compile_bytegenie_chart_specs_respects_table_only_and_titles(self) -> None:
+        rows = [
+            {"stage": "Qualification", "weighted_pipeline": 180000},
+            {"stage": "Proposal", "weighted_pipeline": 340000},
+            {"stage": "Negotiation", "weighted_pipeline": 510000},
+        ]
+        handled_tbl, tbl_specs = compile_bytegenie_chart_specs(
+            [{"chart_type": "table_only"}],
+            rows,
+            question="Show pipeline by stage as a table only",
+        )
+        self.assertTrue(handled_tbl)
+        self.assertIsNone(tbl_specs)
+
+        handled_chart, chart_specs = compile_bytegenie_chart_specs(
+            [
+                {
+                    "chart_type": "funnel",
+                    "title": "Weighted Pipeline by Sales Stage",
+                    "x": "stage",
+                    "y": ["weighted_pipeline"],
+                }
+            ],
+            rows,
+            question="What is our weighted sales pipeline by stage?",
+        )
+        self.assertTrue(handled_chart)
+        self.assertIsNotNone(chart_specs)
+        assert chart_specs is not None
+        self.assertEqual(chart_specs[0]["type"], "hbar")
+        self.assertEqual(chart_specs[0]["title"], "Weighted Pipeline by Sales Stage")
+        self.assertEqual(chart_specs[0]["y"]["format"], "currency")
 
 
 if __name__ == "__main__":

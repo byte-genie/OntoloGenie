@@ -8,7 +8,12 @@ from auto_ontology.retrieval.text_to_sql.visualization.analyze import (
     analyze_and_visualize,
 )
 from auto_ontology.retrieval.text_to_sql.visualization.deterministic import (
+    compile_bytegenie_chart_specs,
     infer_deterministic_charts,
 )
 
-__all__ = ["analyze_and_visualize", "infer_deterministic_charts"]
+__all__ = [
+    "analyze_and_visualize",
+    "compile_bytegenie_chart_specs",
+    "infer_deterministic_charts",
+]

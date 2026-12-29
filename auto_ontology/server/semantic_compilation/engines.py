@@ -33,6 +33,7 @@ DiscoveryEngine = Literal["native", "bytegenie"]
 class WorkspacePreferences(BaseModel):
     query: QueryEngine = "bytegenie"
     verification: bool = False
+    presentation_guidance: str = Field(default="", max_length=2000)
 
 
 class DatabaseEngineConfig(BaseModel):
@@ -93,14 +94,22 @@ def settings() -> dict[str, Any]:
 
 @router.put("/engines/settings")
 def save(request: WorkspacePreferences) -> dict[str, Any]:
-    """Save workspace-wide default chat query engine and verification toggle."""
+    """Save workspace-wide default chat query engine, verification toggle, and presentation guidance."""
     if not bg.configured() and (request.query != "native" or request.verification):
         raise HTTPException(422, "Configure BYTEGENIE_API_KEY on the server first.")
+    clean_guidance = request.presentation_guidance.strip()[:2000]
+    if clean_guidance == bg.DEFAULT_PRESENTATION_GUIDANCE.strip():
+        clean_guidance = ""
+    stored = WorkspacePreferences(
+        query=request.query,
+        verification=request.verification,
+        presentation_guidance=clean_guidance,
+    )
     with psycopg.connect(get_postgres_connection_string()) as conn:
         conn.execute(
             f"INSERT INTO {FRONTEND_SCHEMA}.configurations (key,value,updated_at) "
             "VALUES (%s,%s,now()) ON CONFLICT (key) DO UPDATE SET value=excluded.value,updated_at=now()",
-            ("bytegenie_engines", request.model_dump_json()),
+            ("bytegenie_engines", stored.model_dump_json()),
         )
     return settings()
 

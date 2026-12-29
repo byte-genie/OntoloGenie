@@ -61,6 +61,19 @@ logger = logging.getLogger(__name__)
 Record = dict[str, Any]
 PENDING = {"accepted", "running", "queued", "pending", "processing", "started"}
 
+DEFAULT_PRESENTATION_GUIDANCE = "\n".join(
+    [
+        "The audience is business users, so favor charts that make the answer obvious at a glance; tables are secondary.",
+        "- Propose at least one chart for every result, including single-row summaries of several metrics.",
+        "- Headline metrics or actual vs target: `bar` comparing the values; use `waterfall` to show a gap or variance.",
+        "- Trends over time (months, dates, periods): `line`, or `area` for cumulative totals.",
+        "- Rankings or top-N lists: `horizontal_bar`, sorted descending, with `top_n` when there are many categories.",
+        "- Breakdowns by two dimensions: `grouped_bar` to compare, `stacked_bar` to show composition.",
+        "- Use `table_only` only when the user asks for a table or the result is a record listing with no measure to plot.",
+        "- Emit at most 2 charts, with short plain-English titles (no column names or jargon).",
+    ]
+)
+
 
 def configured() -> bool:
     """Return True when BYTEGENIE_API_KEY is configured on the server."""
@@ -201,8 +214,13 @@ def list_models() -> list[Record]:
 
 
 def preferences() -> Record:
-    """Read workspace-level query engine default ('bytegenie' in OntoloGenie)."""
-    defaults: Record = {"query": "bytegenie", "verification": False}
+    """Read workspace-level query engine, verification, and presentation guidance."""
+    defaults: Record = {
+        "query": "bytegenie",
+        "verification": False,
+        "presentation_guidance": DEFAULT_PRESENTATION_GUIDANCE,
+        "default_presentation_guidance": DEFAULT_PRESENTATION_GUIDANCE,
+    }
     if not configured():
         return defaults
     try:
@@ -211,9 +229,12 @@ def preferences() -> Record:
         row = _read_configuration_row("bytegenie_engines")
         if row:
             parsed = json.loads(row[0])
+            raw_guidance = str(parsed.get("presentation_guidance") or "").strip()[:2000]
             return {
                 "query": parsed.get("query", "bytegenie"),
                 "verification": bool(parsed.get("verification", False)),
+                "presentation_guidance": raw_guidance or DEFAULT_PRESENTATION_GUIDANCE,
+                "default_presentation_guidance": DEFAULT_PRESENTATION_GUIDANCE,
             }
     except Exception:
         logger.debug("Could not read bytegenie_engines configuration", exc_info=True)
@@ -437,6 +458,20 @@ def query(
             _invoke_emit(emit, clean, iso)
 
     record_entry("Submitting question to ByteGenie semantic engine.")
+    viz_enabled = True
+    try:
+        from auto_ontology.infra.feature_flags import is_flag_enabled
+
+        viz_enabled = is_flag_enabled("visualization_enabled")
+    except Exception:
+        viz_enabled = True
+
+    guidance = (
+        str(preferences().get("presentation_guidance") or DEFAULT_PRESENTATION_GUIDANCE)
+        .strip()[:2000]
+        if viz_enabled
+        else ""
+    )
     ask_payload: dict[str, Any] = {
         "model_id": resolved_model,
         "question": question,
@@ -444,6 +479,7 @@ def query(
         "include_details": True,
         "allow_assumptions": True,
         "dashboard_mode": False,
+        **({"presentation_guidance": guidance} if guidance else {}),
     }
     exec_mode = os.getenv("BYTEGENIE_EXECUTION_MODE", "").strip()
     if exec_mode:
@@ -536,6 +572,9 @@ def query(
         out["thoughts"] = "\n".join(thoughts_log)
     if table_rows is not None:
         out["sql_response_from_db"] = [json.dumps(table_rows, ensure_ascii=False)]
+    raw_chart_specs = result.get("chart_specs")
+    if isinstance(raw_chart_specs, list) and raw_chart_specs:
+        out["chart_specs"] = raw_chart_specs
     return out
 
 

@@ -22,6 +22,7 @@ from auto_ontology.retrieval.text_to_sql.visualization.chart_specs import (
     build_chart_spec,
 )
 from auto_ontology.retrieval.text_to_sql.visualization.helpers import (
+    map_column,
     parse_sql_response_to_dataframe,
 )
 from auto_ontology.retrieval.text_to_sql.visualization.prompts import (
@@ -228,6 +229,210 @@ def _build_multi_measure_spec(
     if kpis:
         spec["kpis"] = kpis
     return spec
+
+
+def compile_bytegenie_chart_specs(
+    chart_specs: Any,
+    sql_response_from_db: Any,
+    question: str = "",
+) -> tuple[bool, list[dict[str, Any]] | None]:
+    """Compile ByteGenie /v1/bi/ask ``chart_specs`` into ResultChart specs.
+
+    Returns ``(handled, specs)``:
+    - ``(True, None)`` when ``chart_specs`` explicitly specifies ``table_only``
+      (so callers preserve the table without running fallback heuristics).
+    - ``(True, specs)`` when one or more specs compiled cleanly.
+    - ``(False, None)`` when ``chart_specs`` was absent or could not map onto
+      the returned columns, allowing ``infer_deterministic_charts`` to run.
+    """
+    if not isinstance(chart_specs, list) or not chart_specs:
+        return False, None
+    valid_items = [s for s in chart_specs if isinstance(s, dict)]
+    if not valid_items:
+        return False, None
+
+    if all(
+        str(s.get("chart_type") or "").strip().lower() == "table_only"
+        for s in valid_items
+    ):
+        return True, None
+
+    df = parse_sql_response_to_dataframe(sql_response_from_db)
+    if df is None or df.empty:
+        return False, None
+
+    columns = list(df.columns)
+    measure_cols = [c for c in columns if _is_numeric_measure(df, c)]
+    dim_cols = [c for c in columns if c not in measure_cols]
+    fallback_title = _clean_title(question)
+
+    # Single-row KPI card handling
+    if len(df) == 1:
+        first_title = str(valid_items[0].get("title") or fallback_title).strip()
+        single_specs = infer_deterministic_charts(
+            first_title or question, "", df
+        )
+        if single_specs:
+            single_specs[0]["title"] = first_title or single_specs[0].get("title") or fallback_title
+            return True, single_specs
+        return False, None
+
+    compiled: list[dict[str, Any]] = []
+    attached_kpis = False
+
+    for raw_spec in valid_items[:2]:
+        raw_type = str(raw_spec.get("chart_type") or "").strip().lower()
+        if not raw_type or raw_type == "table_only":
+            continue
+
+        spec_title = str(raw_spec.get("title") or fallback_title).strip() or fallback_title
+        x_col = map_column(
+            str(raw_spec.get("x") or "") if raw_spec.get("x") else None, columns
+        )
+        if not x_col and dim_cols:
+            x_col = dim_cols[0]
+
+        raw_y = raw_spec.get("y")
+        y_list_raw = (
+            raw_y
+            if isinstance(raw_y, list)
+            else ([raw_y] if isinstance(raw_y, str) and raw_y.strip() else [])
+        )
+        y_cols = [
+            mc
+            for mc in (map_column(str(y), columns) for y in y_list_raw)
+            if mc and mc in measure_cols
+        ]
+        if not y_cols and measure_cols:
+            y_cols = [measure_cols[0]]
+
+        hue_col = map_column(
+            str(raw_spec.get("color_by") or "") if raw_spec.get("color_by") else None,
+            columns,
+        )
+        if hue_col == x_col:
+            hue_col = None
+
+        if not x_col or not y_cols:
+            continue
+
+        ordered = _is_temporal_column(df, x_col) or raw_type in ("line", "area")
+        work_df = df
+        top_n = raw_spec.get("top_n")
+        if isinstance(top_n, int) and 1 <= top_n < len(work_df) and not ordered:
+            sort_desc = raw_spec.get("sort_desc") is not False
+            primary_num = pd.to_numeric(work_df[y_cols[0]], errors="coerce").fillna(0.0)
+            order_idx = primary_num.sort_values(ascending=not sort_desc).index[:top_n]
+            work_df = work_df.loc[order_idx].copy()
+
+        # Multi-measure Y list (without hue)
+        if len(y_cols) >= 2 and not hue_col:
+            cand_y = y_cols[:4]
+            col_maxes = [
+                float(pd.to_numeric(work_df[m], errors="coerce").abs().max() or 0.0)
+                for m in cand_y
+            ]
+            col_formats = [
+                _infer_value_format([m], question, mx)
+                for m, mx in zip(cand_y, col_maxes)
+            ]
+            fmt_groups = {
+                "currency" if f == "currency" else ("percent" if f == "percent" else "numeric")
+                for f in col_formats
+            }
+            non_zero = [mx for mx in col_maxes if mx > 0]
+            ratio = (max(non_zero) / min(non_zero)) if len(non_zero) >= 2 else 1.0
+            if len(fmt_groups) == 1 and ratio <= 25.0:
+                mm_spec = _build_multi_measure_spec(
+                    work_df, x_col, cand_y, spec_title, question, ordered
+                )
+                if mm_spec:
+                    compiled.append(mm_spec)
+                    attached_kpis = True
+                    continue
+            # Incompatible units/scales: emit separate properly-scaled charts
+            for idx_m, (m_col, m_fmt) in enumerate(zip(cand_y[:2], col_formats[:2])):
+                if len(compiled) >= 2:
+                    break
+                n_cats = int(work_df[x_col].nunique(dropna=True))
+                sub_type: str = (
+                    "line"
+                    if ordered
+                    else ("hbar" if raw_type in ("horizontal_bar", "hbar", "funnel") or n_cats > 7 else "bar")
+                )
+                sub = build_chart_spec(
+                    work_df,
+                    PlotRecommendation(
+                        plot_type=sub_type,  # type: ignore[arg-type]
+                        title=f"{_pretty_col(m_col)} by {_pretty_col(x_col)}",
+                        x=x_col,
+                        y=m_col,
+                        y_format=m_fmt,
+                    ),
+                )
+                if sub:
+                    sub["x"]["label"] = _pretty_col(x_col)
+                    if "y" in sub and isinstance(sub["y"], dict):
+                        sub["y"]["label"] = _pretty_col(m_col)
+                    if len(sub.get("series") or []) == 1:
+                        sub["series"][0]["label"] = _pretty_col(m_col)
+                        sub["series"][0]["color"] = CHART_COLORS[idx_m % len(CHART_COLORS)]
+                    if not attached_kpis:
+                        kpis = _summary_kpis_for_measures(df, cand_y[:3], question)
+                        if kpis:
+                            sub["kpis"] = kpis
+                        attached_kpis = True
+                    compiled.append(sub)
+            continue
+
+        # Single measure (with optional hue)
+        y_col = y_cols[0]
+        y_nums = pd.to_numeric(work_df[y_col], errors="coerce").dropna()
+        if y_nums.empty:
+            continue
+        y_fmt = _infer_value_format([y_col], question, float(y_nums.abs().max()))
+        n_cats = int(work_df[x_col].nunique(dropna=True))
+
+        if raw_type in ("line",):
+            mapped_type = "line"
+        elif raw_type in ("area",):
+            mapped_type = "area"
+        elif raw_type in ("waterfall", "delta"):
+            mapped_type = "delta"
+        elif raw_type in ("grouped_bar", "stacked_bar", "grouped-bar") or hue_col:
+            mapped_type = "grouped-bar" if hue_col else ("hbar" if n_cats > 7 else "bar")
+        elif raw_type in ("horizontal_bar", "hbar", "funnel"):
+            mapped_type = "hbar"
+        else:
+            mapped_type = "hbar" if n_cats > 7 else "bar"
+
+        built = build_chart_spec(
+            work_df,
+            PlotRecommendation(
+                plot_type=mapped_type,  # type: ignore[arg-type]
+                title=spec_title,
+                x=x_col,
+                y=y_col,
+                hue=hue_col,
+                y_format=y_fmt,
+            ),
+        )
+        if built:
+            built["x"]["label"] = _pretty_col(x_col)
+            if "y" in built and isinstance(built["y"], dict):
+                built["y"]["label"] = _pretty_col(y_col)
+            if len(built.get("series") or []) == 1:
+                built["series"][0]["label"] = _pretty_col(y_col)
+            if not attached_kpis and len(built.get("series") or []) == 1:
+                kpis = _summary_kpis_for_measures(df, measure_cols[:2], question)
+                if kpis:
+                    built["kpis"] = kpis
+                attached_kpis = True
+            compiled.append(built)
+
+    if compiled:
+        return True, compiled[:2]
+    return False, None
 
 
 def infer_deterministic_charts(

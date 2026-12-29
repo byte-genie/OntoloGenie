@@ -90,6 +90,7 @@ from auto_ontology.dal.terms import semantic_layer_calculated
 from auto_ontology.infra.feature_flags import is_flag_enabled
 from auto_ontology.retrieval.text_to_sql.visualization import (
     analyze_and_visualize,
+    compile_bytegenie_chart_specs,
     infer_deterministic_charts,
 )
 from auto_ontology.server.chat.helpers import (
@@ -354,21 +355,29 @@ def _build_charts_event(slot: _Slot, answer: dict[str, Any]) -> dict[str, Any] |
     charts: list[dict[str, Any]] | None = None
     try:
         if is_flag_enabled("visualization_enabled"):
-            llm = _non_reasoning_llm or _reasoning_llm
             sql_text = str(answer.get("sql_code") or "")
-            if llm is not None:
-                charts = analyze_and_visualize(
-                    llm=llm,
+            handled = False
+            if answer.get("chart_specs"):
+                handled, charts = compile_bytegenie_chart_specs(
+                    answer.get("chart_specs"),
+                    sql_response_from_db,
                     question=slot.question,
-                    sql=sql_text,
-                    sql_response_from_db=sql_response_from_db,
                 )
-            if not charts:
-                charts = infer_deterministic_charts(
-                    question=slot.question,
-                    sql=sql_text,
-                    sql_response_from_db=sql_response_from_db,
-                )
+            if not handled:
+                llm = _non_reasoning_llm or _reasoning_llm
+                if llm is not None:
+                    charts = analyze_and_visualize(
+                        llm=llm,
+                        question=slot.question,
+                        sql=sql_text,
+                        sql_response_from_db=sql_response_from_db,
+                    )
+                if not charts:
+                    charts = infer_deterministic_charts(
+                        question=slot.question,
+                        sql=sql_text,
+                        sql_response_from_db=sql_response_from_db,
+                    )
     except Exception:  # noqa: BLE001 — charts are best-effort
         logger.exception("Chart generation failed")
 
@@ -809,16 +818,26 @@ class DeterministicChartRequest(BaseModel):
     question: str = ""
     sql: str = ""
     sql_response_from_db: Any = None
+    chart_specs: list[dict[str, Any]] | None = None
 
 
 @router.post("/chat/visualize-deterministic")
 def chat_visualize_deterministic(body: DeterministicChartRequest) -> dict[str, Any]:
-    """Build deterministic ResultChart / table payload for stateless dashboard tiles."""
-    charts = infer_deterministic_charts(
-        question=body.question,
-        sql=body.sql,
-        sql_response_from_db=body.sql_response_from_db,
-    )
+    """Build ResultChart / table payload from ByteGenie chart_specs or deterministic fallback."""
+    handled = False
+    charts: list[dict[str, Any]] | None = None
+    if body.chart_specs:
+        handled, charts = compile_bytegenie_chart_specs(
+            body.chart_specs,
+            body.sql_response_from_db,
+            question=body.question,
+        )
+    if not handled:
+        charts = infer_deterministic_charts(
+            question=body.question,
+            sql=body.sql,
+            sql_response_from_db=body.sql_response_from_db,
+        )
     built = build_result_message(body.sql_response_from_db, charts)
     if built is None:
         return {"content": "", "sql_response": None}

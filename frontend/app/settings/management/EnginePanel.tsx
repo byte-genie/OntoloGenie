@@ -26,6 +26,7 @@ export const EnginePanel = () => {
 	const [settings, setSettings] = useState<EngineSettings>();
 	const [selectedDbName, setSelectedDbName] = useState<string>('');
 	const [businessRules, setBusinessRules] = useState<string>('');
+	const [presentationGuidance, setPresentationGuidance] = useState<string>('');
 	const [datasets, setDatasets] = useState<ByteGenieDataset[]>([]);
 	const [bgModels, setBgModels] = useState<ByteGenieModelSummary[]>([]);
 	const [existingModelId, setExistingModelId] = useState<string>('');
@@ -66,6 +67,9 @@ export const EnginePanel = () => {
 				return;
 			}
 			setSettings(data);
+			setPresentationGuidance(
+				data.presentation_guidance ?? data.default_presentation_guidance ?? '',
+			);
 			const chosen =
 				keepSelected && data.databases.some((d) => d.name === keepSelected)
 					? keepSelected
@@ -103,6 +107,9 @@ export const EnginePanel = () => {
 				return;
 			}
 			setSettings(data);
+			setPresentationGuidance(
+				data.presentation_guidance ?? data.default_presentation_guidance ?? '',
+			);
 			const chosen = data.databases[0]?.name ?? '';
 			setSelectedDbName(chosen);
 			const dbCfg = data.databases.find((d) => d.name === chosen);
@@ -196,6 +203,7 @@ export const EnginePanel = () => {
 		const res = await requests.put<EngineSettings>(SETTINGS_PATH, {
 			query: 'bytegenie',
 			verification: settings.verification,
+			presentation_guidance: presentationGuidance,
 		});
 		setBusy(false);
 		if (res.error) {
@@ -203,8 +211,11 @@ export const EnginePanel = () => {
 			return;
 		}
 		setSettings(res);
+		setPresentationGuidance(
+			res.presentation_guidance ?? res.default_presentation_guidance ?? '',
+		);
 		setDirtyWorkspace(false);
-		setStatusMsg('Workspace chat preferences saved.');
+		setStatusMsg('Workspace chat & presentation preferences saved.');
 	};
 
 	const saveDbConfig = async () => {
@@ -345,6 +356,55 @@ export const EnginePanel = () => {
 							API service to discover and query ByteGenie semantic models.
 						</p>
 					)}
+					<div className="flex flex-col gap-1.5 pt-1">
+						<div className="flex flex-wrap items-center justify-between gap-2">
+							<label
+								htmlFor="bg-presentation-guidance"
+								className="font-medium text-heading"
+							>
+								Chart &amp; Presentation Guidance
+							</label>
+							<div className="flex items-center gap-2 text-xs text-secondary">
+								<span>{presentationGuidance.length}/2000</span>
+								{settings.default_presentation_guidance &&
+									presentationGuidance.trim() !==
+										settings.default_presentation_guidance.trim() && (
+										<button
+											type="button"
+											disabled={!settings.enabled}
+											onClick={() => {
+												setPresentationGuidance(
+													settings.default_presentation_guidance ?? '',
+												);
+												setDirtyWorkspace(true);
+											}}
+											className="cursor-pointer font-semibold text-link underline hover:text-link-hover disabled:opacity-50"
+										>
+											Reset to Default
+										</button>
+									)}
+							</div>
+						</div>
+						<p className="text-xs text-secondary">
+							Standing chart preferences sent to ByteGenie <code>/v1/bi/ask</code> for
+							Chat and Dashboards. Explicit chart requests inside a user&apos;s chat
+							question (e.g. &ldquo;as a line chart&rdquo; or &ldquo;table only&rdquo;)
+							automatically override these defaults.
+						</p>
+						<textarea
+							id="bg-presentation-guidance"
+							rows={6}
+							maxLength={2000}
+							disabled={!settings.enabled}
+							value={presentationGuidance}
+							onChange={(e) => {
+								setPresentationGuidance(e.target.value);
+								setDirtyWorkspace(true);
+							}}
+							className={`${CONTROL_CLASS} font-mono text-xs leading-relaxed`}
+						/>
+					</div>
+
 					<div className="flex flex-wrap items-center justify-between gap-3">
 						<label className="flex items-center gap-2 text-body">
 							<input

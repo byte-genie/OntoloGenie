@@ -102,4 +102,6 @@ export type EngineOptions = {
 
 export type EngineSettings = EngineOptions & {
 	verification: boolean;
+	presentation_guidance?: string;
+	default_presentation_guidance?: string;
 };
