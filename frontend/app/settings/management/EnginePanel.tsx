@@ -345,7 +345,7 @@ export const EnginePanel = () => {
 				{/* Workspace Verification Settings */}
 				<fieldset
 					disabled={busy}
-					className="flex flex-col gap-3 rounded-lg border border-divider bg-surface-default p-4"
+					className="flex min-w-0 flex-col gap-3 rounded-lg border border-divider bg-surface-default p-4"
 				>
 					<legend className="px-1 font-semibold text-heading">
 						ByteGenie Workspace Settings
@@ -373,10 +373,13 @@ export const EnginePanel = () => {
 											type="button"
 											disabled={!settings.enabled}
 											onClick={() => {
-												setPresentationGuidance(
-													settings.default_presentation_guidance ?? '',
+												const defVal =
+													settings.default_presentation_guidance ?? '';
+												setPresentationGuidance(defVal);
+												setDirtyWorkspace(
+													(settings.presentation_guidance ?? '').trim() !==
+														defVal.trim(),
 												);
-												setDirtyWorkspace(true);
 											}}
 											className="cursor-pointer font-semibold text-link underline hover:text-link-hover disabled:opacity-50"
 										>
@@ -436,7 +439,7 @@ export const EnginePanel = () => {
 				{settings.databases.length > 0 && currentDb && (
 					<fieldset
 						disabled={busy}
-						className="flex flex-col gap-4 rounded-lg border border-divider bg-surface-default p-4"
+						className="flex min-w-0 flex-col gap-4 rounded-lg border border-divider bg-surface-default p-4"
 					>
 						<legend className="px-1 font-semibold text-heading">
 							Per-Database Semantic Model
