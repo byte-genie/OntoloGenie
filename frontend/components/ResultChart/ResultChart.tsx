@@ -17,7 +17,7 @@ import { seriesColor } from './palette';
 import { toNumber } from './parse';
 import { computeDomain, formatValue } from './scale';
 import { RENDERERS, type Mark } from './renderers';
-import { ChartToolbar } from './ChartToolbar';
+import { ChartToolbar, type ChartViewMode } from './ChartToolbar';
 import { ChartDataTable } from './ChartDataTable';
 import { KpiTiles } from './ChartKpi';
 import type { Truncation } from './normalize';
@@ -75,7 +75,7 @@ export const ResultChart: FC<{ spec: ChartSpec; truncation?: Truncation | null }
 
 	const wrapRef = useRef<HTMLDivElement>(null);
 	const [tooltip, setTooltip] = useState<Tooltip | null>(null);
-	const [dataOpen, setDataOpen] = useState(false);
+	const [viewMode, setViewMode] = useState<ChartViewMode>('chart');
 	const dataId = useId();
 	const gradPrefix = `rc${dataId.replace(/:/g, '')}`;
 
@@ -95,71 +95,80 @@ export const ResultChart: FC<{ spec: ChartSpec; truncation?: Truncation | null }
 			className="result-chart"
 			aria-label={`${spec.type} chart: ${spec.title}`}
 		>
-			<ChartToolbar
-				spec={spec}
-				dataOpen={dataOpen}
-				dataId={dataId}
-				onToggleData={() => setDataOpen((open) => !open)}
-			/>
 			{spec.kpis && <KpiTiles kpis={spec.kpis} />}
-			<figcaption className="result-chart-head">
-				<span className="result-chart-title">{spec.title}</span>
-				{spec.subtitle && <span className="result-chart-sub">{spec.subtitle}</span>}
-			</figcaption>
-			{showLegend && (
-				<div className="result-chart-legend">
-					{spec.series.map((series, i) => (
-						<span key={i}>
-							<i style={{ background: layout.colors[i] }} />
-							{series.label ?? series.key}
-						</span>
-					))}
-				</div>
-			)}
-			<svg
-				viewBox={`0 0 ${CHART_WIDTH} ${layout.height}`}
-				preserveAspectRatio="xMidYMid meet"
-				role="img"
-				aria-label={`${spec.type} chart: ${spec.title}`}
-				className="result-chart-svg"
-			>
-				<defs>
-					{layout.marks.map((mark, i) =>
-						mark.kind === 'path' && mark.variant === 'area' ? (
-							<linearGradient
-								key={i}
-								id={`${gradPrefix}-area-${i}`}
-								x1="0"
-								y1="0"
-								x2="0"
-								y2="1"
-							>
-								<stop offset="0%" stopColor={mark.color} stopOpacity={0.28} />
-								<stop offset="100%" stopColor={mark.color} stopOpacity={0} />
-							</linearGradient>
-						) : null,
+
+			<div className="flex flex-wrap items-start justify-between gap-3">
+				<figcaption className="result-chart-head min-w-0 flex-1">
+					<span className="result-chart-title">{spec.title}</span>
+					{spec.subtitle && <span className="result-chart-sub">{spec.subtitle}</span>}
+				</figcaption>
+				<ChartToolbar
+					spec={spec}
+					viewMode={viewMode}
+					dataId={dataId}
+					onViewModeChange={setViewMode}
+				/>
+			</div>
+
+			{viewMode === 'table' ? (
+				<ChartDataTable spec={spec} id={dataId} />
+			) : (
+				<>
+					{showLegend && (
+						<div className="result-chart-legend">
+							{spec.series.map((series, i) => (
+								<span key={i}>
+									<i style={{ background: layout.colors[i] }} />
+									{series.label ?? series.key}
+								</span>
+							))}
+						</div>
 					)}
-				</defs>
-				{layout.marks.map((mark, i) => renderMark(mark, i, tipHandlers, gradPrefix))}
-			</svg>
-			{truncation && (
-				<p className="result-chart-note">
-					Showing top {truncation.shown} of {truncation.total}
-				</p>
-			)}
-			{dataOpen && <ChartDataTable spec={spec} id={dataId} />}
-			{tooltip && (
-				<div
-					role="tooltip"
-					className="result-chart-tooltip pointer-events-none absolute z-10"
-					style={{
-						left: tooltip.x,
-						top: tooltip.y,
-						transform: 'translate(-50%, calc(-100% - 12px))',
-					}}
-				>
-					{tooltip.text}
-				</div>
+					<svg
+						viewBox={`0 0 ${CHART_WIDTH} ${layout.height}`}
+						preserveAspectRatio="xMidYMid meet"
+						role="img"
+						aria-label={`${spec.type} chart: ${spec.title}`}
+						className="result-chart-svg"
+					>
+						<defs>
+							{layout.marks.map((mark, i) =>
+								mark.kind === 'path' && mark.variant === 'area' ? (
+									<linearGradient
+										key={i}
+										id={`${gradPrefix}-area-${i}`}
+										x1="0"
+										y1="0"
+										x2="0"
+										y2="1"
+									>
+										<stop offset="0%" stopColor={mark.color} stopOpacity={0.28} />
+										<stop offset="100%" stopColor={mark.color} stopOpacity={0} />
+									</linearGradient>
+								) : null,
+							)}
+						</defs>
+						{layout.marks.map((mark, i) => renderMark(mark, i, tipHandlers, gradPrefix))}
+					</svg>
+					{truncation && (
+						<p className="result-chart-note">
+							Showing top {truncation.shown} of {truncation.total}
+						</p>
+					)}
+					{tooltip && (
+						<div
+							role="tooltip"
+							className="result-chart-tooltip pointer-events-none absolute z-10"
+							style={{
+								left: tooltip.x,
+								top: tooltip.y,
+								transform: 'translate(-50%, calc(-100% - 12px))',
+							}}
+						>
+							{tooltip.text}
+						</div>
+					)}
+				</>
 			)}
 		</figure>
 	);
