@@ -1,6 +1,27 @@
 {
 	"name": "ontologenie",
-	"version": "1.5.0",
+	"version": "0.1.0",
+	"description": "OntoloGenie — Open-source Enterprise Semantic Studio, Multi-Dashboard BI, Swimlane Lineage, BI Exports, and MCP Server powered by ByteGenie.",
+	"homepage": "https://www.byte-genie.com",
+	"license": "Apache-2.0",
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/byte-genie/OntoloGenie.git"
+	},
+	"keywords": [
+		"ontologenie",
+		"bytegenie",
+		"semantic-layer",
+		"business-intelligence",
+		"bi-dashboards",
+		"text-to-sql",
+		"nl2sql",
+		"mcp-server",
+		"data-lineage",
+		"powerbi",
+		"tableau",
+		"dbt"
+	],
 	"private": true,
 	"type": "module",
 	"packageManager": "pnpm@10.34.3",

@@ -36,14 +36,55 @@ const isLoginOrOauthPath = (pathname: string): boolean =>
 	pathname.startsWith('/oauth/');
 
 export const metadata: Metadata = {
+	metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || 'https://www.byte-genie.com'),
+	applicationName: 'OntoloGenie',
 	title: {
-		default: 'OntoloGenie',
+		default: 'OntoloGenie — Enterprise Semantic Studio, BI Dashboards & MCP Server',
 		template: 'OntoloGenie - %s',
 	},
 	description:
-		'OntoloGenie — Enterprise Semantic Studio, BI Chat, and MCP Server powered by ByteGenie.',
+		'Open-source Enterprise Semantic Studio, Multi-Dashboard BI, Swimlane Lineage, Power BI / Tableau / dbt Exports, and MCP Server powered by ByteGenie.',
+	keywords: [
+		'OntoloGenie',
+		'ByteGenie',
+		'semantic layer',
+		'semantic modeling',
+		'business intelligence',
+		'text-to-SQL',
+		'NL2SQL',
+		'GenBI',
+		'BI dashboards',
+		'data lineage',
+		'MCP server',
+		'Power BI',
+		'Tableau',
+		'dbt Semantic Layer',
+		'Apache Ossie',
+	],
 	icons: {
 		icon: '/logo.png',
+	},
+	openGraph: {
+		type: 'website',
+		siteName: 'OntoloGenie',
+		title: 'OntoloGenie — Enterprise Semantic Studio, BI Dashboards & MCP Server',
+		description:
+			'Connect 22+ SQL warehouses, discover governed semantic models & MathML KPIs with ByteGenie, chat & pin live BI dashboards, export to Power BI / Tableau / dbt, and serve AI agents via MCP.',
+		images: [
+			{
+				url: '/social-preview.png',
+				width: 1280,
+				height: 640,
+				alt: 'OntoloGenie — Enterprise Semantic Studio, Multi-Dashboard BI & MCP Server powered by ByteGenie',
+			},
+		],
+	},
+	twitter: {
+		card: 'summary_large_image',
+		title: 'OntoloGenie — Enterprise Semantic Studio, BI Dashboards & MCP Server',
+		description:
+			'Open-source Semantic Studio, Multi-Dashboard BI, Power BI / Tableau / dbt Exports & MCP Server powered by ByteGenie.',
+		images: ['/social-preview.png'],
 	},
 };
 

@@ -38,6 +38,7 @@ SPDX-License-Identifier: Apache-2.0
     <img src="https://img.shields.io/badge/Connectors-22%2B_SQL_%26_Cloud_Warehouses-0a7ea4" alt="22+ SQL & Cloud Warehouses" />
     <img src="https://img.shields.io/badge/Exports-Power_BI_%7C_Tableau_%7C_dbt_%7C_Ossie-475569" alt="Exports: Power BI | Tableau | dbt | Ossie" />
     <img src="https://img.shields.io/badge/Agents-MCP_Server_%2B_REST_API-6d28d9" alt="MCP Server + REST API" />
+    <a href="#enterprise-bi-benchmark"><img src="https://img.shields.io/badge/Enterprise_BI_Benchmark-96%25_Accuracy-00875a" alt="Enterprise BI Benchmark: 96% Accuracy" /></a>
   </p>
 </div>
 

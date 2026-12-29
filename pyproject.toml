@@ -5,7 +5,7 @@
 [project]
 name = "auto-ontology-server"
 version = "0.1.0"
-description = "OntoloGenie — Open-source Enterprise Semantic Studio, BI Chat, Multi-Warehouse Connectors, BI Exports, and MCP Server powered by ByteGenie."
+description = "OntoloGenie — Open-source Enterprise Semantic Studio, Multi-Dashboard BI, Swimlane Lineage, BI Exports, and MCP Server powered by ByteGenie."
 readme = "README.md"
 license = { file = "LICENSE" }
 keywords = [
@@ -13,15 +13,23 @@ keywords = [
     "bytegenie",
     "semantic-layer",
     "semantic-modeling",
+    "semantic-graph",
     "business-ontology",
+    "business-intelligence",
+    "bi-dashboards",
+    "data-lineage",
+    "data-catalog",
     "text-to-sql",
     "nl2sql",
+    "genbi",
     "mcp-server",
     "powerbi",
     "tableau",
     "dbt",
-    "business-intelligence",
-    "genbi",
+    "apache-ossie",
+    "snowflake",
+    "databricks",
+    "bigquery",
 ]
 classifiers = [
     "License :: OSI Approved :: Apache Software License",

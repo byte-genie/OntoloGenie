@@ -1,0 +1,36 @@
+# SPDX-FileCopyrightText: Copyright (c) 2026, ByteGenie.
+# SPDX-License-Identifier: Apache-2.0
+cff-version: 1.2.0
+title: "OntoloGenie: Open-Source Enterprise Semantic Studio, Multi-Dashboard BI & MCP Server"
+message: "If you use OntoloGenie in your research or engineering stack, please cite it using the metadata below."
+type: software
+authors:
+  - name: "ByteGenie"
+    website: "https://www.byte-genie.com"
+repository-code: "https://github.com/byte-genie/OntoloGenie"
+url: "https://www.byte-genie.com"
+license: Apache-2.0
+version: "0.1.0"
+date-released: "2026-12-29"
+abstract: >-
+  OntoloGenie is an open-source (Apache-2.0) Enterprise Semantic Studio,
+  Natural-Language BI Chat workspace, Multi-Dashboard BI Canvas, BI semantic
+  model exporter (Power BI, Tableau, dbt, Apache Ossie, SQL), and Model Context
+  Protocol (MCP) server powered by ByteGenie across 22+ SQL and cloud data
+  warehouses.
+keywords:
+  - semantic-layer
+  - semantic-modeling
+  - business-intelligence
+  - bi-dashboards
+  - text-to-sql
+  - nl2sql
+  - genbi
+  - data-lineage
+  - data-catalog
+  - mcp-server
+  - powerbi
+  - tableau
+  - dbt
+  - apache-ossie
+  - bytegenie

@@ -4,13 +4,13 @@ All rights reserved.
 SPDX-License-Identifier: Apache-2.0
 -->
 
-# auto-ontology-mcp
+# OntoloGenie MCP Server (`auto-ontology-mcp`)
 
 An [MCP](https://modelcontextprotocol.io) server for
-[Auto-Ontology](https://github.com/NVIDIA/auto-ontology). It lets any
-MCP-capable agent — Cursor, Claude Desktop, an internal agent — ask questions in
-natural language about the data an Auto-Ontology deployment is connected to, and inspect the
-semantic layer behind the answers.
+[OntoloGenie](https://github.com/byte-genie/OntoloGenie). It lets any
+MCP-capable agent — Cursor, Claude Desktop, Codex, or custom internal agents — ask questions in
+natural language about the data an OntoloGenie deployment is connected to, and inspect the
+governed ByteGenie semantic model behind the answers.
 
 ## Install and run
 
@@ -18,7 +18,7 @@ semantic layer behind the answers.
 nothing to clone:
 
 ```sh
-uvx --from "git+https://github.com/NVIDIA/auto-ontology.git#subdirectory=mcp" auto-ontology-mcp
+uvx --from "git+https://github.com/byte-genie/OntoloGenie.git#subdirectory=mcp" auto-ontology-mcp
 ```
 
 From a checkout of this directory, `uvx --from . auto-ontology-mcp` does the same.
@@ -27,11 +27,11 @@ From a checkout of this directory, `uvx --from . auto-ontology-mcp` does the sam
 > The MCP package installs from GitHub. `uvx auto-ontology-mcp` on its own
 > resolves only once the package is published to PyPI.
 
-Run one server; people log in through it. The URL of your Auto-Ontology deployment is the
+Run one server; people log in through it. The URL of your OntoloGenie deployment is the
 only thing it needs to be told:
 
 ```sh
-AUTO_ONTOLOGY_API_URL=https://auto_ontology.example.com auto-ontology-mcp
+AUTO_ONTOLOGY_API_URL=https://ontologenie.example.com auto-ontology-mcp
 ```
 
 ## Connect a client
@@ -43,8 +43,8 @@ config:
 ```json
 {
   "mcpServers": {
-    "auto-ontology": {
-      "url": "https://auto-ontology-mcp.example/mcp"
+    "ontologenie": {
+      "url": "https://ontologenie-mcp.example/mcp"
     }
   }
 }

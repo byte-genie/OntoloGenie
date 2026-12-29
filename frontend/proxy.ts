@@ -10,7 +10,17 @@ import { getSessionCookie } from 'better-auth/cookies';
 // `/.well-known` carries the OAuth discovery document an MCP client reads
 // before it can sign anyone in, so gating it would deadlock login. `/oauth`
 // is the consent and callback-handoff UI for MCP sign-in, same class as /login.
-const PUBLIC_PATHS = ['/login', '/invite', '/.well-known', '/oauth'];
+const PUBLIC_PATHS = [
+	'/login',
+	'/invite',
+	'/.well-known',
+	'/oauth',
+	'/llms.txt',
+	'/robots.txt',
+	'/sitemap.xml',
+	'/logo.png',
+	'/social-preview.png',
+];
 
 const isPublicPath = (pathname: string): boolean =>
 	PUBLIC_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`));
@@ -67,5 +77,5 @@ export function proxy(request: NextRequest) {
 export const config = {
 	// Run on all pages (for the auth gate), excluding Next internals and static
 	// assets.
-	matcher: ['/((?!_next/static|_next/image|favicon.svg|.*\\.svg$).*)'],
+	matcher: ['/((?!_next/static|_next/image|favicon.svg|.*\\.(?:svg|png|ico)$).*)'],
 };
