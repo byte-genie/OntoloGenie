@@ -1,6 +1,6 @@
 # OntoloGenie
 
-> OntoloGenie is an open-source (Apache-2.0) Enterprise Semantic Studio, Natural-Language BI Chat workspace, Multi-Dashboard BI Canvas, BI model exporter, and Model Context Protocol (`MCP`) server powered by ByteGenie — enabling teams to connect 22+ SQL/cloud warehouses or CSVs, discover governed semantic models and business rules, explore deterministic 3-tier swimlane graphs with clickable KaTeX metric lineage, query data and pin live charts onto Executive BI Dashboards with zero planning row probes, and export models to Power BI, Tableau, dbt, and Apache Ossie.
+> OntoloGenie is an open-source (Apache-2.0) Enterprise Semantic Studio, Natural-Language BI Chat workspace, Multi-Dashboard BI Canvas, BI model exporter, and Model Context Protocol (`MCP`) server powered by ByteGenie — enabling teams to connect 22+ SQL/cloud warehouses or CSVs, discover governed semantic models and business rules, explore deterministic 3-tier swimlane graphs with clickable KaTeX metric lineage, query data and pin live charts onto Executive BI Dashboards (`0` warehouse row probes on governed semantic models, with bounded read-only disambiguation for underspecified schemas), and export models to Power BI, Tableau, dbt, and Apache Ossie.
 
 ## Overview
 

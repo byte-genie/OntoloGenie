@@ -55,7 +55,7 @@ SPDX-License-Identifier: Apache-2.0
 </div>
 
 2. **Natural-Language BI Chat & Multi-Dashboard Canvas (`/chat` & `/dashboards`):**
-   - Ask complex cross-system questions in plain English with live progress streaming, explicit assumption and interpretation cards, inspectable SQL, customizable workspace **Chart & Presentation Guidance**, and in-place **`Chart | Table`** + **CSV** switching (`0` exploratory warehouse row probes during planning).
+   - Ask complex cross-system questions in plain English with live progress streaming, explicit assumption and interpretation cards, inspectable SQL, customizable workspace **Chart & Presentation Guidance**, and in-place **`Chart | Table`** + **CSV** switching (`0` warehouse row probes on governed semantic models).
    - Pin any chart or result table to **multiple named Executive BI Dashboards** (or run **Quick Add** templates directly on `/dashboards`) with live ByteGenie tile refresh and a slide-over **Semantic Lineage Drawer** showing governed KaTeX KPI formulas, SQL, and source entity links.
 
 <div align="center">
@@ -219,7 +219,7 @@ Connect Claude Desktop, Cursor, Codex, or any MCP-compatible agent to `http://lo
 <details>
 <summary><strong>Does ByteGenie probe live database rows during chat query planning?</strong></summary>
 <br/>
-<strong>No.</strong> During chat query planning, ByteGenie compiles SQL plans from your governed semantic model with <strong>0 exploratory SQL row probes</strong> against your warehouse, and OntoloGenie executes the resulting read-only SQL directly against your connected database.
+<strong>Not when answered from a governed semantic model.</strong> When your entities, joins, and business rules resolve the question, ByteGenie compiles the SQL plan directly from the semantic model with <strong>0 warehouse row probes</strong> (as measured on the benchmark above). When a database has incomplete metadata or underspecified rules that leave multiple valid interpretations, ByteGenie can run <strong>bounded, targeted read-only disambiguation checks</strong> against the database to resolve specific schema or filter ambiguities—never open-ended <code>SELECT *</code> exploration—before executing the final read-only SQL.
 </details>
 
 <details>
