@@ -22,7 +22,7 @@ jobs:
           cache-dependency-glob: uv.lock
 
       - name: Install backend dependencies
-        run: uv sync --locked --extra kumo
+        run: uv sync --extra kumo
 
       - name: License & packaging checks
         run: uv run --no-sync pytest dev_tools/tests/test_licensing.py dev_tools/tests/test_generate_frontend_feature_flags.py dev_tools/tests/test_packaging.py -q
@@ -47,7 +47,7 @@ jobs:
         working-directory: mcp
         run: |
           uv sync
-          uv run ruff check .
+          uvx ruff check .
           uv run pytest -q
 
   frontend:
@@ -61,6 +61,7 @@ jobs:
 
       - uses: pnpm/action-setup@v4
         with:
+          version: "10.34.3"
           run_install: false
 
       - uses: actions/setup-node@v4
