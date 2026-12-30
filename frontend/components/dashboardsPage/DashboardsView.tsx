@@ -161,35 +161,42 @@ export const DashboardsView = () => {
 		[pathname, router, searchParams],
 	);
 
-	const loadAll = useCallback(
+	const fetchDashboardPayload = useCallback(
 		async (targetId?: string | null) => {
-			setLoading(true);
-			setError(null);
-			try {
-				const qs = targetId ? `?dashboardId=${encodeURIComponent(targetId)}` : '';
-				const [dashRes, modelRes] = await Promise.all([
-					fetch(`/api/dashboards${qs}`, { credentials: 'same-origin' }),
-					fetch('/api/exploration/semantic-model', { credentials: 'same-origin' }),
-				]);
-				if (!dashRes.ok) throw new Error(`Failed to load dashboard (${dashRes.status})`);
-				const dashData = (await dashRes.json()) as DashboardApiResponse;
-				applyApiResponse(dashData);
-				if (modelRes.ok) {
-					setSemanticModel((await modelRes.json()) as PortableSemanticModel);
-				}
-			} catch (err) {
-				setError(err instanceof Error ? err.message : 'Could not load dashboard');
-			} finally {
-				setLoading(false);
-			}
+			const qs = targetId ? `?dashboardId=${encodeURIComponent(targetId)}` : '';
+			const [dashRes, modelRes] = await Promise.all([
+				fetch(`/api/dashboards${qs}`, { credentials: 'same-origin' }),
+				fetch('/api/exploration/semantic-model', { credentials: 'same-origin' }),
+			]);
+			if (!dashRes.ok) throw new Error(`Failed to load dashboard (${dashRes.status})`);
+			const dashData = (await dashRes.json()) as DashboardApiResponse;
+			const modelData = modelRes.ok
+				? ((await modelRes.json()) as PortableSemanticModel)
+				: null;
+			return { dashData, modelData };
 		},
-		[applyApiResponse],
+		[],
 	);
 
 	useEffect(() => {
-		void loadAll(urlDashId);
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [urlDashId]);
+		let cancelled = false;
+		void fetchDashboardPayload(urlDashId)
+			.then(({ dashData, modelData }) => {
+				if (cancelled) return;
+				applyApiResponse(dashData);
+				if (modelData) setSemanticModel(modelData);
+				setError(null);
+				setLoading(false);
+			})
+			.catch((err: unknown) => {
+				if (cancelled) return;
+				setError(err instanceof Error ? err.message : 'Could not load dashboard');
+				setLoading(false);
+			});
+		return () => {
+			cancelled = true;
+		};
+	}, [applyApiResponse, fetchDashboardPayload, urlDashId]);
 
 	const activeDbName = useMemo(
 		() => semanticModel?.entities?.[0]?.database ?? null,
@@ -367,7 +374,7 @@ export const DashboardsView = () => {
 		}
 	};
 
-	const tiles = dashboard?.tiles ?? [];
+	const tiles = useMemo(() => dashboard?.tiles ?? [], [dashboard?.tiles]);
 	const kpiTiles = useMemo(
 		() =>
 			tiles

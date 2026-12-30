@@ -69,7 +69,7 @@ export const metadata: Metadata = {
 		siteName: 'OntoloGenie',
 		title: 'OntoloGenie — Enterprise Semantic Studio, BI Dashboards & MCP Server',
 		description:
-			'Connect 22+ SQL warehouses, discover governed semantic models & MathML KPIs with ByteGenie, chat & pin live BI dashboards, export to Power BI / Tableau / dbt, and serve AI agents via MCP.',
+			'Connect 22+ SQL warehouses, discover governed semantic models & KaTeX KPIs with ByteGenie, chat & pin live BI dashboards, export to Power BI / Tableau / dbt, and serve AI agents via MCP.',
 		images: [
 			{
 				url: '/social-preview.png',

@@ -732,10 +732,17 @@ export const SemanticSwimlaneGraph = ({
 		moved: false,
 	});
 
+	const handleDatabaseChange = useCallback(
+		(next: string | null) => {
+			setLoading(true);
+			setError(null);
+			onSelectedDatabaseIdChange(next);
+		},
+		[onSelectedDatabaseIdChange],
+	);
+
 	useEffect(() => {
 		let cancelled = false;
-		setLoading(true);
-		setError(null);
 		const qs = selectedDatabaseId ? `?database=${encodeURIComponent(selectedDatabaseId)}` : '';
 		void fetch(`/api/exploration/semantic-model${qs}`, { credentials: 'same-origin' })
 			.then(async (res) => {
@@ -748,6 +755,15 @@ export const SemanticSwimlaneGraph = ({
 			.then((data) => {
 				if (!cancelled) {
 					setModel(data);
+					setError(null);
+					if (initialFocusId) {
+						const match = data.entities.find(
+							(e) => e.term_id === initialFocusId || e.table_id === initialFocusId,
+						);
+						if (match) {
+							setFocusedNodeId(`ent:${match.alias}`);
+						}
+					}
 					setLoading(false);
 				}
 			})
@@ -760,7 +776,7 @@ export const SemanticSwimlaneGraph = ({
 		return () => {
 			cancelled = true;
 		};
-	}, [selectedDatabaseId]);
+	}, [initialFocusId, selectedDatabaseId]);
 
 	const availableSchemas = useMemo(() => {
 		const set = new Set<string>();
@@ -770,11 +786,10 @@ export const SemanticSwimlaneGraph = ({
 		return [...set].sort((a, b) => a.localeCompare(b));
 	}, [model?.entities]);
 
-	useEffect(() => {
-		if (selectedSchema && !availableSchemas.includes(selectedSchema)) {
-			setSelectedSchema(null);
-		}
-	}, [availableSchemas, selectedSchema]);
+	const effectiveSchema = useMemo(
+		() => (selectedSchema && availableSchemas.includes(selectedSchema) ? selectedSchema : null),
+		[availableSchemas, selectedSchema],
+	);
 
 	const layout = useMemo(
 		() =>
@@ -782,21 +797,11 @@ export const SemanticSwimlaneGraph = ({
 				? buildTieredSemanticLayout(model, {
 						isDataLayer,
 						showCalculations,
-						selectedSchema: isDataLayer ? selectedSchema : null,
+						selectedSchema: isDataLayer ? effectiveSchema : null,
 					})
 				: { lanes: [], nodes: [], edges: [], totalWidth: 800, totalHeight: 500 },
-		[isDataLayer, model, selectedSchema, showCalculations],
+		[effectiveSchema, isDataLayer, model, showCalculations],
 	);
-
-	useEffect(() => {
-		if (!initialFocusId || !model) return;
-		const match = model.entities.find(
-			(e) => e.term_id === initialFocusId || e.table_id === initialFocusId,
-		);
-		if (match) {
-			setFocusedNodeId(`ent:${match.alias}`);
-		}
-	}, [initialFocusId, model]);
 
 	const resolveAlias = useMemo(
 		() => buildAliasResolver(model?.entities ?? []),
@@ -1047,13 +1052,13 @@ export const SemanticSwimlaneGraph = ({
 						value={selectedDatabaseId}
 						allLabel={`All Databases (${databases.length})`}
 						options={databases.map((db) => ({ value: db.id, label: db.name }))}
-						onChange={onSelectedDatabaseIdChange}
+						onChange={handleDatabaseChange}
 					/>
 				)}
 				{isDataLayer && availableSchemas.length > 1 && (
 					<CompactDropdown
 						ariaLabel="Filter by schema"
-						value={selectedSchema}
+						value={effectiveSchema}
 						allLabel={`All Schemas (${availableSchemas.length})`}
 						options={availableSchemas.map((sc) => ({
 							value: sc,
@@ -1634,7 +1639,7 @@ export const SemanticSwimlaneGraph = ({
 				</div>
 			</div>
 
-			{/* Node & Relationship Inspector Modal (with Clickable MathML Lineage) */}
+			{/* Node & Relationship Inspector Modal (with Clickable KaTeX Lineage) */}
 			{inspected && (inspectedNode || inspectedEdge) && (
 				<div
 					role="dialog"

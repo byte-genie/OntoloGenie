@@ -16,7 +16,7 @@
 # ---------------------------------------------------------------------------
 
 ARG NODE_MAJOR=22
-ARG PNPM_VERSION=10.10.0
+ARG PNPM_VERSION=10.34.3
 ARG BASE_IMG=nvcr.io/nvidia/base/ubuntu
 ARG BASE_IMG_TAG=jammy-20250619
 

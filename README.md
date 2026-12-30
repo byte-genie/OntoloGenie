@@ -10,7 +10,7 @@ SPDX-License-Identifier: Apache-2.0
   <h3>Open-Source Enterprise Semantic Studio, Multi-Dashboard BI &amp; MCP Server — Powered by ByteGenie</h3>
 
   <p>
-    Connect 22+ enterprise data warehouses and CSVs, discover governed semantic models and business rules with <strong>ByteGenie</strong>, explore deterministic cross-system swimlane graphs with clickable MathML metric lineage, chat with your data and pin live charts onto <strong>Executive BI Dashboards</strong>, export to <strong>Power BI, Tableau, dbt, and Apache Ossie</strong>, and serve governed business context to AI agents via <strong>MCP</strong>.
+    Connect 22+ enterprise data warehouses and CSVs, discover governed semantic models and business rules with <strong>ByteGenie</strong>, explore deterministic cross-system swimlane graphs with clickable KaTeX metric lineage, chat with your data and pin live charts onto <strong>Executive BI Dashboards</strong>, export to <strong>Power BI, Tableau, dbt, and Apache Ossie</strong>, and serve governed business context to AI agents via <strong>MCP</strong>.
   </p>
 
   <p>
@@ -48,15 +48,15 @@ SPDX-License-Identifier: Apache-2.0
 
 1. **Deterministic 3-Tier Semantic & Physical Swimlane Graph (`/exploration`):**
    - Automatically discover entities, primary/foreign keys, cross-system relationships, calculated columns, and governed KPI measures from connected SQL warehouses or uploaded CSVs paired with natural-language business rules (`POST /v1/bi/datasets` & `POST /v1/semantic-models/discover`).
-   - Inspect **Source System → Entity Table → KPI / Rule** swimlanes with gutter-routed joins, inline typeset MathML formulas, clickable column-dependency jumps, and one-click toggle to **Physical Schema & Data Objects** swimlanes.
+   - Inspect **Source System → Entity Table → KPI / Rule** swimlanes with gutter-routed joins, inline typeset KaTeX formulas (piecewise curly braces & aligned predicates), clickable column-dependency jumps, and one-click toggle to **Physical Schema & Data Objects** swimlanes.
 
 <div align="center">
-  <img src="./docs/assets/semantic-graph.png" width="100%" alt="OntoloGenie 3-tier Semantic Swimlane Graph displaying Microsoft Dynamics 365, Zoho CRM & Desk, and HRStop HRIS entities, routed cross-system joins, and inline MathML KPI cards" />
+  <img src="./docs/assets/semantic-graph.png" width="100%" alt="OntoloGenie 3-tier Semantic Swimlane Graph displaying Microsoft Dynamics 365, Zoho CRM & Desk, and HRStop HRIS entities, routed cross-system joins, and inline KaTeX KPI cards" />
 </div>
 
 2. **Natural-Language BI Chat & Multi-Dashboard Canvas (`/chat` & `/dashboards`):**
    - Ask complex cross-system questions in plain English with live progress streaming, explicit assumption and interpretation cards, inspectable SQL, customizable workspace **Chart & Presentation Guidance**, and in-place **`Chart | Table`** + **CSV** switching (`0` exploratory warehouse row probes during planning).
-   - Pin any chart or result table to **multiple named Executive BI Dashboards** (or run **Quick Add** templates directly on `/dashboards`) with live ByteGenie tile refresh and a slide-over **Semantic Lineage Drawer** showing governed MathML KPI formulas, SQL, and source entity links.
+   - Pin any chart or result table to **multiple named Executive BI Dashboards** (or run **Quick Add** templates directly on `/dashboards`) with live ByteGenie tile refresh and a slide-over **Semantic Lineage Drawer** showing governed KaTeX KPI formulas, SQL, and source entity links.
 
 <div align="center">
   <img src="./docs/assets/bi-dashboard.png" width="100%" alt="OntoloGenie Executive BI Dashboard with multi-dashboard tabs, headline KPI summary cards, Chart/Table switcher, and live cross-system bar charts" />
@@ -132,7 +132,7 @@ Docker Compose starts `ontologenie-postgres` (`pgvector`), runs schema migration
 
 1. Sign in at **`http://localhost:3000`** using `AUTO_ONTOLOGY_ADMIN_EMAIL` and `AUTO_ONTOLOGY_ADMIN_PASSWORD`.
 2. Open **Settings → Configurations → ByteGenie Semantic Studio**, select `dynamics_zoho_hrstop` (or connect your own warehouse under **Settings → Connections**), optionally add domain rules or customize **Chart & Presentation Guidance**, and click **Discover & Publish**.
-3. Inspect cross-system entity and MathML KPI swimlanes in **Exploration**, ask natural-language BI questions in **Chat**, pin charts onto named **Dashboards** (with full SQL & formula lineage inspection), or export to Power BI / Tableau / dbt under **Settings → Import / Export**.
+3. Inspect cross-system entity and KaTeX KPI swimlanes in **Exploration**, ask natural-language BI questions in **Chat**, pin charts onto named **Dashboards** (with full SQL & formula lineage inspection), or export to Power BI / Tableau / dbt under **Settings → Import / Export**.
 
 ---
 
@@ -181,7 +181,7 @@ Open **Settings → Import / Export** (or call `POST /api/model/export`) to expo
 | **dbt Semantic Layer** (`dbt`) | `ontologenie-dbt.zip` | MetricFlow v2 `schema.yml` defining primary/foreign entities, dimensions, and governed metrics |
 | **Apache Ossie** (`ossie`) | `ossie-model.yaml` / `.zip` | Open Semantic Interchange specification for cross-vendor semantic portability |
 | **PostgreSQL Views** (`sql`) | `ontologenie-sql.zip` | Auditable `CREATE VIEW` DDL statements and metric SQL queries |
-| **OntoloGenie / JSON** (`auto_ontology`, `json`) | `.yaml` / `.json` | Complete lossless workspace backup including entities, joins, and MathML/LaTeX calculations |
+| **OntoloGenie / JSON** (`auto_ontology`, `json`) | `.yaml` / `.json` | Complete lossless workspace backup including entities, joins, and KaTeX/LaTeX calculations |
 
 ---
 

@@ -30,15 +30,14 @@ export const FormulaBlock = ({
 	compact = false,
 }: FormulaBlockProps) => {
 	const rootRef = useRef<HTMLDivElement | null>(null);
-	const interactiveDeps = onSelectDependency && !compact ? dependencies : [];
 
 	const compiled = useMemo(
 		() =>
 			compileFormulaForKatex(formula, latex, {
 				compact,
-				dependencies: interactiveDeps,
+				dependencies: onSelectDependency && !compact ? dependencies : [],
 			}),
-		[formula, latex, compact, interactiveDeps],
+		[formula, latex, compact, onSelectDependency, dependencies],
 	);
 
 	const rendered = useMemo(() => {
