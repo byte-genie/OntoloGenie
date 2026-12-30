@@ -94,7 +94,7 @@ On the open **[`semantic-modelling-benchmarks`](https://github.com/byte-genie/se
 | **ByteGenie (Medium)** | **96.0%** (72/75) | **0.0%** | **4.0%** | **+92.0%** | \$16.30 | **+4.23** | **0** |
 | **ByteGenie (Small)** | **93.3%** (70/75) | **0.0%** | 6.7% | **+86.7%** | **\$6.53** | **+9.95** | **0** |
 | **Auto-Ontology + Rules** *(Gemini 4 Neon)* | 36.0% (27/75) | 50.7% | 13.3% | +22.7% | \$31.34 *(+\$2.43 build)* | +0.54 | 10.4 |
-| **Codex Agentic** *(GPT-6.3 Astra + Model + SQL)* | 33.3% (25/75) | 0.0% | 66.7% | −33.3% | \$7.44 *(+\$1.03 build)* | −3.36 | 1.7 |
+| **Codex Agentic** *(GPT-6.3 Astra (medium reasoning) + Model + SQL)* | 40.0% (30/75) | 0.0% | 60.0% | −20.0% | \$9.34 *(+\$1.41 build)* | −1.61 | 1.8 |
 
 Explore the interactive breakdown and methodology at **[byte-genie.com/benchmarks](https://www.byte-genie.com/benchmarks/)** and read **[Neuro-Symbolic AI vs. LLM Text-to-SQL](https://www.byte-genie.com/blog/neuro-symbolic-ai-vs-llm-text-to-sql/)**.
 
