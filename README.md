@@ -40,6 +40,14 @@ SPDX-License-Identifier: Apache-2.0
     <img src="https://img.shields.io/badge/Agents-MCP_Server_%2B_REST_API-6d28d9" alt="MCP Server + REST API" />
     <a href="#enterprise-bi-benchmark"><img src="https://img.shields.io/badge/Enterprise_BI_Benchmark-96%25_Accuracy-00875a" alt="Enterprise BI Benchmark: 96% Accuracy" /></a>
   </p>
+
+  <p>
+    <a href="https://render.com/deploy?repo=https://github.com/byte-genie/OntoloGenie"><img src="https://render.com/images/deploy-to-render-button.svg" alt="Deploy to Render" height="32" /></a>
+    &nbsp;&nbsp;
+    <a href="https://codespaces.new/byte-genie/OntoloGenie?quickstart=1"><img src="https://github.com/codespaces/badge.svg" alt="Open in GitHub Codespaces" height="32" /></a>
+    <br/>
+    <sub>Deploy in 1 click on Render (no GitHub account required) or launch in GitHub Codespaces — zero local Docker install, zero signup</sub>
+  </p>
 </div>
 
 ---
@@ -93,46 +101,51 @@ On the open **[`semantic-modelling-benchmarks`](https://github.com/byte-genie/se
 
 ## Quickstart
 
-### Prerequisites
-- **Docker** with Docker Compose v2
-- **`BYTEGENIE_API_KEY`** (<a href="https://www.byte-genie.com/#get-api-key" target="_blank" rel="noopener noreferrer">get a free developer API key</a> — no third-party LLM or embedding keys required)
+### Option A — 1-click cloud deploy on Render (no GitHub account or local Docker required)
 
-### 1. Configure `.env`
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/byte-genie/OntoloGenie)
+
+Uses [`render.yaml`](./render.yaml) to provision OntoloGenie Web Studio (`ghcr.io/byte-genie/ontologenie-frontend:latest`), FastAPI backend & ingestion services (`ghcr.io/byte-genie/ontologenie:latest`), and two managed PostgreSQL 17 databases (catalog metadata + the 19-table `dynamics_zoho_hrstop` enterprise starter warehouse) at your own HTTPS URL. Render prompts you to choose `AUTO_ONTOLOGY_ADMIN_PASSWORD` during setup; sign in as `admin@byte-genie.com` to explore preloaded Swimlanes, BI Chat, and Executive BI Dashboards right away.
+
+### Option B — 1-click in GitHub Codespaces (browser IDE, zero local Docker)
+
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/byte-genie/OntoloGenie?quickstart=1)
+
+Starts PostgreSQL 17 + OntoloGenie preloaded with the 19-table `dynamics_zoho_hrstop` warehouse, its ByteGenie semantic model, and a scoped public demo key — no local install or signup required. Once the container finishes booting, the terminal prints your **URL**, **`admin@byte-genie.com`** login, and generated **password**, and port `3000` opens automatically.
+
+### Option C — Local Docker Compose
+
+[`docker-compose.yml`](./docker-compose.yml) includes a zero-signup, rate-limited demo key scoped to the bundled 19-table synthetic ERP/CRM/HR warehouse (`dynamics_zoho_hrstop`), so only **Docker Compose** is required to try OntoloGenie locally:
+
+**1. Launch PostgreSQL + OntoloGenie**
 
 ```bash
 git clone https://github.com/byte-genie/OntoloGenie.git
 cd OntoloGenie
-cp .env.example .env
-```
-
-Set your ByteGenie key and a random session secret in `.env`:
-
-```dotenv
-BYTEGENIE_API_KEY=bg_...
-AUTH_SECRET=<output of: openssl rand -base64 32>
-POSTGRES_PASSWORD=<choose a local Postgres password>
-AUTO_ONTOLOGY_ADMIN_EMAIL=admin@byte-genie.com
-AUTO_ONTOLOGY_ADMIN_PASSWORD=<choose an admin password>
-```
-
-### 2. Launch OntoloGenie (+ Pre-Seeded Enterprise Demo Warehouse)
-
-```bash
 docker compose up -d --build
 ```
 
-Docker Compose starts `ontologenie-postgres` (`pgvector`), runs schema migrations, **automatically seeds the 19-table `dynamics_zoho_hrstop` enterprise demo warehouse** (Dynamics 365 + Zoho CRM/Desk + HRStop HRIS), ingests the catalog, and launches:
-- **OntoloGenie Web Studio, Chat & Dashboards:** `http://localhost:3000`
+Docker Compose starts `ontologenie-postgres` (`pgvector`), runs schema migrations, **automatically seeds and ingests `dynamics_zoho_hrstop`**, hydrates its starter semantic model, and launches:
+- **OntoloGenie Web Studio, Chat & Dashboards:** `http://localhost:3000` (`admin@byte-genie.com` / `ontologenie-admin-123` unless overridden in `.env`)
 - **OntoloGenie Python API:** `http://localhost:3001`
 - **Catalog Ingestion Service:** `http://localhost:3002`
 
 *(Optional: pass `--profile mcp` to also launch the **OntoloGenie MCP Server** on `http://localhost:3003/mcp`.)*
 
-### 3. Build a Semantic Model, Chat & Pin Dashboards
+**2. *(Optional)* Add your own ByteGenie API key for custom semantic models**
 
-1. Sign in at **`http://localhost:3000`** using `AUTO_ONTOLOGY_ADMIN_EMAIL` and `AUTO_ONTOLOGY_ADMIN_PASSWORD`.
-2. Open **Settings → Configurations → ByteGenie Semantic Studio**, select `dynamics_zoho_hrstop` (or connect your own warehouse under **Settings → Connections**), optionally add domain rules or customize **Chart & Presentation Guidance**, and click **Discover & Publish**.
-3. Inspect cross-system entity and KaTeX KPI swimlanes in **Exploration**, ask natural-language BI questions in **Chat**, pin charts onto named **Dashboards** (with full SQL & formula lineage inspection), or export to Power BI / Tableau / dbt under **Settings → Import / Export**.
+To connect your own SQL/cloud warehouses or CSVs and run **Discover & Publish**, get a free developer key at [byte-genie.com](https://www.byte-genie.com/#get-api-key), set it in `.env`, and recreate the backend containers:
+
+```bash
+cp .env.example .env
+# Edit .env to set BYTEGENIE_API_KEY=bg_..., AUTH_SECRET, and AUTO_ONTOLOGY_ADMIN_PASSWORD
+docker compose up -d --force-recreate ontologenie-server ingestion-service ontologenie-web
+```
+
+**3. Explore Swimlanes, Chat, Dashboards & Exports**
+
+1. Inspect cross-system entity and KaTeX KPI swimlanes in **Exploration**, ask natural-language BI questions in **Chat**, and pin live charts onto named **Dashboards** (with full SQL & formula lineage inspection).
+2. Connect additional warehouses under **Settings → Connections**, refine domain rules or **Chart & Presentation Guidance** under **Settings → Configurations**, or export to Power BI / Tableau / dbt under **Settings → Import / Export**.
 
 ---
 

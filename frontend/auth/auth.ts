@@ -59,6 +59,20 @@ const mcpResource = (): string => {
 	return 'http://localhost:3003/mcp';
 };
 
+const resolveAppUrl = (): string | undefined => {
+	const explicit = process.env.APP_URL?.trim();
+	if (explicit) return explicit;
+	const renderUrl = process.env.RENDER_EXTERNAL_URL?.trim();
+	if (renderUrl) return renderUrl;
+	if (process.env.CODESPACE_NAME && process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN) {
+		const port = process.env.PORT || '3000';
+		return `https://${process.env.CODESPACE_NAME}-${port}.${process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN}`;
+	}
+	return undefined;
+};
+
+const resolvedAppUrl = resolveAppUrl();
+
 /** True once at least one SSO provider has been registered. */
 export const isSsoConfigured = async (): Promise<boolean> => (await prisma.ssoProvider.count()) > 0;
 
@@ -66,11 +80,13 @@ export const auth = betterAuth({
 	// Project-scoped env var names, wired explicitly so they aren't tied to
 	// Better Auth's BETTER_AUTH_* defaults.
 	secret: process.env.AUTH_SECRET ?? (isBuildPhase ? 'next-build-time-placeholder' : undefined),
-	baseURL: process.env.APP_URL,
+	baseURL: resolvedAppUrl,
 	// Cursor's desktop callback is a custom-scheme URI. Without this, the
 	// authorize/consent hop can fail origin checks after DCR succeeds.
 	trustedOrigins: [
-		process.env.APP_URL,
+		resolvedAppUrl,
+		'http://localhost:3000',
+		'http://127.0.0.1:3000',
 		'cursor://',
 		'http://localhost:8787',
 		'http://127.0.0.1:8787',

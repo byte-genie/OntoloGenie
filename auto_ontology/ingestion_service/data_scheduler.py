@@ -94,6 +94,12 @@ class DataScheduler(IntervalScheduler):
             try:
                 await asyncio.to_thread(run_ingest, connector)
                 succeeded += 1
+                if database_name == "dynamics_zoho_hrstop":
+                    from auto_ontology.bytegenie import ensure_starter_demo_model
+
+                    await asyncio.to_thread(
+                        ensure_starter_demo_model, database_name
+                    )
             except Exception:
                 failed += 1
                 logger.exception("ingest: failed for connection %s", database_name)

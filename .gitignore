@@ -33,6 +33,7 @@ npm-debug.log*
 # local env files
 .env*.local
 .env
+.devcontainer/.codespaces.env
 
 # DuckDB database files
 *.duckdb

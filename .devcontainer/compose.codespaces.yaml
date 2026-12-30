@@ -1,0 +1,96 @@
+# SPDX-License-Identifier: Apache-2.0
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-ontologenie-dev-pw}"
+      POSTGRES_DB: "${POSTGRES_DATABASE:-ontologenie}"
+    volumes:
+      - ontologenie-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d ${POSTGRES_DATABASE:-ontologenie}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  ontologenie-server:
+    image: "${ONTOLOGENIE_SERVER_IMAGE:-ghcr.io/byte-genie/ontologenie:latest}"
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:3001:3001"
+    environment:
+      AUTO_MIGRATE: "true"
+      SEED_DEMO: "true"
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-ontologenie-dev-pw}"
+      POSTGRES_DATABASE: "${POSTGRES_DATABASE:-ontologenie}"
+      INGESTION_SERVICE_URL: http://ontologenie-ingestion:3002
+      BYTEGENIE_BASE_URL: "${BYTEGENIE_BASE_URL:-https://api.byte-genie.com}"
+      BYTEGENIE_API_KEY: "${BYTEGENIE_API_KEY:-bg_demo_dynamics_zoho_hrstop_v1}"
+      CSV_UPLOAD_DIR: /var/lib/auto-ontology/csv
+    volumes:
+      - ontologenie-csv:/var/lib/auto-ontology/csv
+
+  ontologenie-ingestion:
+    image: "${ONTOLOGENIE_SERVER_IMAGE:-ghcr.io/byte-genie/ontologenie:latest}"
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    command: ["ingestion_service"]
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      WAIT_FOR_MIGRATIONS: "true"
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-ontologenie-dev-pw}"
+      POSTGRES_DATABASE: "${POSTGRES_DATABASE:-ontologenie}"
+      BYTEGENIE_BASE_URL: "${BYTEGENIE_BASE_URL:-https://api.byte-genie.com}"
+      BYTEGENIE_API_KEY: "${BYTEGENIE_API_KEY:-bg_demo_dynamics_zoho_hrstop_v1}"
+      CSV_UPLOAD_DIR: /var/lib/auto-ontology/csv
+    volumes:
+      - ontologenie-csv:/var/lib/auto-ontology/csv
+
+  ontologenie-web:
+    image: "${ONTOLOGENIE_WEB_IMAGE:-ghcr.io/byte-genie/ontologenie-frontend:latest}"
+    build:
+      context: ../frontend
+      dockerfile: Dockerfile
+      args:
+        PYTHON_API_URL: http://ontologenie-server:3001
+    restart: unless-stopped
+    depends_on:
+      ontologenie-server:
+        condition: service_healthy
+    ports:
+      - "${ONTOLOGENIE_PORT:-3000}:3000"
+    environment:
+      AUTO_MIGRATE: "true"
+      PYTHON_API_URL: http://ontologenie-server:3001
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:-ontologenie-dev-pw}"
+      POSTGRES_DATABASE: "${POSTGRES_DATABASE:-ontologenie}"
+      AUTH_SECRET: "${AUTH_SECRET}"
+      AUTO_ONTOLOGY_ADMIN_EMAIL: "${AUTO_ONTOLOGY_ADMIN_EMAIL:-admin@byte-genie.com}"
+      AUTO_ONTOLOGY_ADMIN_PASSWORD: "${AUTO_ONTOLOGY_ADMIN_PASSWORD}"
+      CODESPACE_NAME: "${CODESPACE_NAME:-}"
+      GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN: "${GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN:-}"
+
+volumes:
+  ontologenie-pg:
+  ontologenie-csv:

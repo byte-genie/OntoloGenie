@@ -84,3 +84,14 @@ def test_postgres_connection_string_default_parameters(
 
     conn_str = get_postgres_connection_string()
     assert conn_str == "postgresql://postgres:postgres@localhost:5432/auto_ontology"
+
+
+def test_postgres_connection_string_falls_back_to_database_url(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("POSTGRES_USER", raising=False)
+    monkeypatch.delenv("POSTGRES_PASSWORD", raising=False)
+    monkeypatch.setenv("DATABASE_URL", "postgres://cloud_u:cloud_p@db.internal:5432/meta_db")
+
+    conn_str = get_postgres_connection_string()
+    assert conn_str == "postgresql://cloud_u:cloud_p@db.internal:5432/meta_db"

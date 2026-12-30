@@ -32,14 +32,17 @@ FRONTEND_SCHEMA = "frontend"
 
 
 def get_postgres_connection_string() -> str:
-    """Build the local Postgres URL from ``POSTGRES_*`` env vars.
-
-    ``database`` overrides ``POSTGRES_DATABASE`` when given (useful for
-    multi-DB tools that target several databases on the same instance).
-    """
-    host = os.environ.get("POSTGRES_HOST", "localhost")
-    port = os.environ.get("POSTGRES_PORT", "5432")
-    user = os.environ["POSTGRES_USER"]
-    password = os.environ["POSTGRES_PASSWORD"]
-    db = os.environ.get("POSTGRES_DATABASE", "auto_ontology")
-    return f"postgresql://{quote(user, safe='')}:{quote(password, safe='')}@{host}:{port}/{db}"
+    """Build the local Postgres URL from ``POSTGRES_*`` env vars or ``DATABASE_URL``."""
+    user = os.environ.get("POSTGRES_USER")
+    if user:
+        host = os.environ.get("POSTGRES_HOST", "localhost")
+        port = os.environ.get("POSTGRES_PORT", "5432")
+        password = os.environ["POSTGRES_PASSWORD"]
+        db = os.environ.get("POSTGRES_DATABASE", "auto_ontology")
+        return f"postgresql://{quote(user, safe='')}:{quote(password, safe='')}@{host}:{port}/{db}"
+    raw_url = os.environ.get("DATABASE_URL", "").strip()
+    if raw_url:
+        if raw_url.startswith("postgres://"):
+            return "postgresql://" + raw_url[len("postgres://") :]
+        return raw_url
+    raise KeyError("POSTGRES_USER")

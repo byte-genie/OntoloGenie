@@ -138,6 +138,15 @@ RUN cd /app/migrate \
 # License and attribution files (OSRB): see CONTAINER_THIRD_PARTY_NOTICES.md.
 COPY LICENSE THIRD_PARTY_NOTICES.md CONTAINER_THIRD_PARTY_NOTICES.md OPEN_SOURCE_NOTICE /licenses/
 
+COPY --chmod=0755 <<'EOF' /usr/local/bin/entrypoint-web.sh
+#!/bin/sh
+set -e
+if [ "${AUTO_MIGRATE:-false}" = "true" ]; then
+  (cd /app/migrate && sh prisma/migrate.sh)
+fi
+exec "$@"
+EOF
+
 USER nextjs
 
 EXPOSE 3000
@@ -145,5 +154,5 @@ EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
     CMD node -e "require('http').get('http://127.0.0.1:'+(process.env.PORT||3000)+'/',(r)=>process.exit(r.statusCode<500?0:1)).on('error',()=>process.exit(1))"
 
-ENTRYPOINT ["/usr/bin/tini", "--"]
+ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/entrypoint-web.sh"]
 CMD ["node", "app/server.js"]

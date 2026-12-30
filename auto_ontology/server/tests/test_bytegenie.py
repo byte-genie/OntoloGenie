@@ -543,3 +543,74 @@ class ByteGenieV1Tests(unittest.TestCase):
                 )
             )
             self.assertEqual(events[0]["answer"]["response"], "ok")
+
+    def test_public_demo_key_uses_bi_plan_and_local_sql_execution(self) -> None:
+        import pandas as pd
+
+        configs = [
+            {
+                "id": "db-demo",
+                "name": "dynamics_zoho_hrstop",
+                "bytegenie_model_id": "dynamics-zoho-hrstop",
+            }
+        ]
+        fake_connector = Mock()
+        fake_connector.execute.return_value = pd.DataFrame(
+            [{"industry": "Manufacturing", "acv": 125000.0}]
+        )
+        with (
+            patch.dict(
+                os.environ,
+                {"BYTEGENIE_API_KEY": bg.PUBLIC_DEMO_API_KEY},
+                clear=False,
+            ),
+            patch.object(
+                bg, "fetch_all_database_semantic_configs", return_value=configs
+            ),
+            patch.object(bg, "_find_connector", return_value=fake_connector),
+            patch.object(
+                bg,
+                "call",
+                return_value={
+                    "status": "ready",
+                    "interpretation": "Sum active ACV by industry.",
+                    "assumptions": ["Active contracts only"],
+                    "sql": "SELECT industry, SUM(annual_contract_value) AS acv FROM dynamics_contracts GROUP BY industry",
+                    "chart_specs": [{"kind": "bar", "x": "industry", "y": ["acv"]}],
+                },
+            ) as remote,
+        ):
+            out = bg.query("ACV by industry?", target_db="dynamics_zoho_hrstop")
+            self.assertEqual(remote.call_args.args[0], "bi/plan?async=true")
+            self.assertEqual(remote.call_args.args[1]["sql_target"], "superset")
+            fake_connector.execute.assert_called_once()
+            self.assertIn("sql_response_from_db", out)
+            self.assertIn("Manufacturing", out["sql_response_from_db"][0])
+            self.assertEqual(out["chart_specs"][0]["kind"], "bar")
+
+    def test_ensure_starter_demo_model_is_idempotent(self) -> None:
+        with (
+            patch.object(
+                bg,
+                "fetch_database_semantic_config",
+                return_value={"id": "db-1", "name": "dynamics_zoho_hrstop", "bytegenie_model_id": None},
+            ),
+            patch.object(bg, "discover_database") as disc,
+        ):
+            self.assertTrue(bg.ensure_starter_demo_model("dynamics_zoho_hrstop"))
+            disc.assert_called_once_with(
+                "dynamics_zoho_hrstop",
+                existing_model_id="dynamics-zoho-hrstop",
+                publish=False,
+                actor="starter-seed",
+            )
+        with (
+            patch.object(
+                bg,
+                "fetch_database_semantic_config",
+                return_value={"id": "db-1", "name": "dynamics_zoho_hrstop", "bytegenie_model_id": "mdl-existing"},
+            ),
+            patch.object(bg, "discover_database") as disc2,
+        ):
+            self.assertFalse(bg.ensure_starter_demo_model("dynamics_zoho_hrstop"))
+            disc2.assert_not_called()

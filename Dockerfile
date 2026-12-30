@@ -123,9 +123,25 @@ set -e
 mode="${1:-server}"
 case "$mode" in
   server)
+    if [ "${AUTO_MIGRATE:-false}" = "true" ]; then
+      alembic upgrade head
+      python -m auto_ontology.demo_seed
+    fi
     exec python -m auto_ontology.server
     ;;
   ingestion_service)
+    if [ "${WAIT_FOR_MIGRATIONS:-false}" = "true" ]; then
+      python -c "
+import time
+from auto_ontology.dal.schema_version import require_current_schema
+for _ in range(45):
+    try:
+        require_current_schema()
+        break
+    except Exception:
+        time.sleep(2)
+"
+    fi
     exec python -m auto_ontology.ingestion_service
     ;;
   kumo_catalog_gateway)

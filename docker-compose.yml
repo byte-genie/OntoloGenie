@@ -49,10 +49,16 @@ services:
     ports:
       - "3001:3001"
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
       POSTGRES_HOST: postgres
       POSTGRES_PORT: "5432"
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ontologenie-dev-pw}
+      POSTGRES_DATABASE: ${POSTGRES_DATABASE:-ontologenie}
+      BYTEGENIE_BASE_URL: ${BYTEGENIE_BASE_URL:-https://api.byte-genie.com}
+      BYTEGENIE_API_KEY: ${BYTEGENIE_API_KEY:-bg_demo_dynamics_zoho_hrstop_v1}
       INGESTION_SERVICE_URL: http://ingestion-service:3002
       CSV_UPLOAD_DIR: /var/lib/auto-ontology/csv
     volumes:
@@ -92,10 +98,16 @@ services:
       retries: 3
       start_period: 15s
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
       POSTGRES_HOST: postgres
       POSTGRES_PORT: "5432"
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ontologenie-dev-pw}
+      POSTGRES_DATABASE: ${POSTGRES_DATABASE:-ontologenie}
+      BYTEGENIE_BASE_URL: ${BYTEGENIE_BASE_URL:-https://api.byte-genie.com}
+      BYTEGENIE_API_KEY: ${BYTEGENIE_API_KEY:-bg_demo_dynamics_zoho_hrstop_v1}
       CSV_UPLOAD_DIR: /var/lib/auto-ontology/csv
     volumes:
       - csv_data:/var/lib/auto-ontology/csv
@@ -116,10 +128,14 @@ services:
     image: ontologenie:latest
     container_name: ontologenie-migrate
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
       POSTGRES_HOST: postgres
       POSTGRES_PORT: "5432"
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ontologenie-dev-pw}
+      POSTGRES_DATABASE: ${POSTGRES_DATABASE:-ontologenie}
     command: ["migrate"]
     restart: "no"
     depends_on:
@@ -135,10 +151,14 @@ services:
     image: ontologenie:latest
     container_name: ontologenie-seed-demo
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
       POSTGRES_HOST: postgres
       POSTGRES_PORT: "5432"
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ontologenie-dev-pw}
+      POSTGRES_DATABASE: ${POSTGRES_DATABASE:-ontologenie}
       SEED_DEMO: ${SEED_DEMO:-true}
     command: ["seed_demo"]
     restart: "no"
@@ -158,10 +178,14 @@ services:
     container_name: ontologenie-frontend-migrate
     working_dir: /app/migrate
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
       POSTGRES_HOST: postgres
       POSTGRES_PORT: "5432"
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ontologenie-dev-pw}
+      POSTGRES_DATABASE: ${POSTGRES_DATABASE:-ontologenie}
     command: ["sh", "prisma/migrate.sh"]
     restart: "no"
     depends_on:
@@ -178,13 +202,21 @@ services:
     container_name: ontologenie-web
     restart: unless-stopped
     ports:
-      - "3000:3000"
+      - "${ONTOLOGENIE_PORT:-3000}:3000"
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
       PYTHON_API_URL: ${PYTHON_API_URL:-http://ontologenie-server:3001}
       POSTGRES_HOST: postgres
       POSTGRES_PORT: "5432"
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ontologenie-dev-pw}
+      POSTGRES_DATABASE: ${POSTGRES_DATABASE:-ontologenie}
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      AUTH_SECRET: ${AUTH_SECRET:-ontologenie-local-dev-auth-secret-32chars}
+      AUTO_ONTOLOGY_ADMIN_EMAIL: ${AUTO_ONTOLOGY_ADMIN_EMAIL:-admin@byte-genie.com}
+      AUTO_ONTOLOGY_ADMIN_PASSWORD: ${AUTO_ONTOLOGY_ADMIN_PASSWORD:-ontologenie-admin-123}
     depends_on:
       ontologenie-server:
         condition: service_healthy

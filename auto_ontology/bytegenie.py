@@ -60,6 +60,13 @@ logger = logging.getLogger(__name__)
 
 Record = dict[str, Any]
 PENDING = {"accepted", "running", "queued", "pending", "processing", "started"}
+PUBLIC_DEMO_API_KEY = "bg_demo_dynamics_zoho_hrstop_v1"
+STARTER_DEMO_MODEL_ID = "dynamics-zoho-hrstop"
+
+
+def is_public_demo_key() -> bool:
+    """Return True when BYTEGENIE_API_KEY is set to the scoped public demo key."""
+    return os.getenv("BYTEGENIE_API_KEY", "").strip() == PUBLIC_DEMO_API_KEY
 
 DEFAULT_PRESENTATION_GUIDANCE = "\n".join(
     [
@@ -429,6 +436,29 @@ def _format_assumptions(raw: Any) -> list[str]:
     return [text] if text else []
 
 
+def _execute_local_sql(database_name: str, sql_code: str) -> list[Record]:
+    """Execute a verified read-only SQL query locally against *database_name*."""
+    connector = _find_connector(database_name)
+    df = connector.execute(sql_code)
+    if df is None or df.empty:
+        return []
+    cols = [str(c) for c in df.columns]
+    out_rows: list[Record] = []
+    for raw_row in df.itertuples(index=False, name=None):
+        rec: Record = {}
+        for col, val in zip(cols, raw_row):
+            if val is None or (isinstance(val, float) and math.isnan(val)):
+                rec[col] = None
+            elif hasattr(val, "item") and callable(val.item):
+                rec[col] = val.item()
+            elif isinstance(val, (str, int, float, bool)):
+                rec[col] = val
+            else:
+                rec[col] = str(val)
+        out_rows.append(rec)
+    return out_rows
+
+
 def query(
     question: str,
     *,
@@ -436,13 +466,18 @@ def query(
     target_db: str | None = None,
     emit: Callable[..., None] | None = None,
 ) -> Record:
-    """Answer a natural-language BI question via POST /v1/bi/ask?async=true."""
+    """Answer a natural-language BI question via /v1/bi/ask or /v1/bi/plan + local SQL."""
+    resolved_db = target_db or ""
     resolved_model = model_id
     if not resolved_model:
         resolved = resolve_bytegenie_target(target_db)
         if not resolved:
             raise ValueError("No ByteGenie semantic model configured for this database")
-        _, resolved_model = resolved
+        resolved_db, resolved_model = resolved
+    elif not resolved_db:
+        resolved = resolve_bytegenie_target(target_db)
+        if resolved:
+            resolved_db = resolved[0]
 
     thoughts_log: list[str] = []
 
@@ -472,24 +507,55 @@ def query(
         if viz_enabled
         else ""
     )
-    ask_payload: dict[str, Any] = {
-        "model_id": resolved_model,
-        "question": question,
-        "include_sql": True,
-        "include_details": True,
-        "allow_assumptions": True,
-        "dashboard_mode": False,
-        **({"presentation_guidance": guidance} if guidance else {}),
-    }
     exec_mode = os.getenv("BYTEGENIE_EXECUTION_MODE", "").strip()
-    if exec_mode:
-        ask_payload["execution_mode"] = exec_mode
-    result = call(
-        "bi/ask?async=true",
-        ask_payload,
-        emit=record_entry,
-        timeout_s=900.0,
-    )
+    use_local_plan = is_public_demo_key() or resolved_model == STARTER_DEMO_MODEL_ID
+
+    def _call_local_plan() -> Record:
+        plan_payload: dict[str, Any] = {
+            "model_id": resolved_model,
+            "question": question,
+            "sql_target": "superset",
+            "allow_assumptions": True,
+            "dashboard_mode": False,
+            **({"presentation_guidance": guidance} if guidance else {}),
+        }
+        if exec_mode:
+            plan_payload["execution_mode"] = exec_mode
+        return call(
+            "bi/plan?async=true",
+            plan_payload,
+            emit=record_entry,
+            timeout_s=900.0,
+        )
+
+    if use_local_plan:
+        result = _call_local_plan()
+    else:
+        ask_payload: dict[str, Any] = {
+            "model_id": resolved_model,
+            "question": question,
+            "include_sql": True,
+            "include_details": True,
+            "allow_assumptions": True,
+            "dashboard_mode": False,
+            **({"presentation_guidance": guidance} if guidance else {}),
+        }
+        if exec_mode:
+            ask_payload["execution_mode"] = exec_mode
+        try:
+            result = call(
+                "bi/ask?async=true",
+                ask_payload,
+                emit=record_entry,
+                timeout_s=900.0,
+            )
+        except httpx.HTTPStatusError as exc:
+            body_text = exc.response.text if exc.response is not None else ""
+            if exc.response is not None and exc.response.status_code == 403 and "local SQL" in body_text:
+                use_local_plan = True
+                result = _call_local_plan()
+            else:
+                raise
     status = result.get("status")
     details = result.get("details") if isinstance(result.get("details"), dict) else {}
     interpretation = str(result.get("interpretation") or "").strip()
@@ -538,6 +604,12 @@ def query(
                 table_rows = rows
         else:
             rendered_parts.append(str(ans))
+
+    if use_local_plan and status == "ready" and sql_code and table_rows is None and resolved_db:
+        record_entry(f"Executing verified SQL locally against {resolved_db}.")
+        table_rows = _execute_local_sql(resolved_db, sql_code)
+        if not table_rows:
+            rendered_parts.append("No matching rows.")
 
     body_lines: list[str] = []
     if interpretation:
@@ -2388,3 +2460,36 @@ def database_overview(database_name: str) -> Record:
         "config": cfg,
         "calculations": fetch_database_calculations(str(cfg["id"])),
     }
+
+
+def ensure_starter_demo_model(
+    database_name: str = "dynamics_zoho_hrstop",
+    starter_model_id: str = STARTER_DEMO_MODEL_ID,
+) -> bool:
+    """Idempotently hydrate the bundled starter semantic model after initial table ingestion."""
+    if not configured():
+        return False
+    cfg = fetch_database_semantic_config(database_name)
+    if not cfg or cfg.get("bytegenie_model_id"):
+        return False
+    try:
+        discover_database(
+            database_name,
+            existing_model_id=starter_model_id,
+            publish=False,
+            actor="starter-seed",
+        )
+        logger.info(
+            "Hydrated starter ByteGenie semantic model %r into %r",
+            starter_model_id,
+            database_name,
+        )
+        return True
+    except Exception:
+        logger.warning(
+            "Could not auto-hydrate starter ByteGenie model %r for %r",
+            starter_model_id,
+            database_name,
+            exc_info=True,
+        )
+        return False

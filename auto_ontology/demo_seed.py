@@ -9,17 +9,21 @@ import json
 import logging
 import os
 import secrets
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs, unquote, urlsplit
 
 import psycopg
 from psycopg import sql as psql
 
 from auto_ontology.env import load_env
+from auto_ontology.infra.postgres import get_postgres_connection_string
 
 logger = logging.getLogger(__name__)
 
 DEMO_DB_NAME = "dynamics_zoho_hrstop"
+DEMO_SEARCH_PATH = "dynamics,zoho,hrstop,public"
 READER_ROLE = "demo_reader"
 DEMO_ROOT = (
     Path(__file__).resolve().parent.parent / "demo_data" / "dynamics_zoho_hrstop"
@@ -95,6 +99,174 @@ def _read_rows(
     return names, rows
 
 
+def _generate_dim_date_rows(
+    start_iso: str = "2025-01-01", end_iso: str = "2027-12-31"
+) -> list[tuple[Any, ...]]:
+    cur_day = date.fromisoformat(start_iso)
+    end_day = date.fromisoformat(end_iso)
+    rows: list[tuple[Any, ...]] = []
+    while cur_day <= end_day:
+        rows.append(
+            (
+                cur_day.isoformat(),
+                cur_day.year,
+                (cur_day.month - 1) // 3 + 1,
+                cur_day.month,
+                cur_day.strftime("%B"),
+                cur_day.day,
+                cur_day.strftime("%A"),
+                cur_day.weekday() >= 5,
+            )
+        )
+        cur_day += timedelta(days=1)
+    return rows
+
+
+def _seed_tables_into_connection(
+    dconn: psycopg.Connection,
+    folder: Path,
+    manifest: dict[str, Any],
+    *,
+    grant_reader_role: str | None = None,
+    grant_db_name: str | None = None,
+) -> int:
+    schemas = sorted({spec.get("schema", "public") for spec in manifest.values()})
+    created_tables = 0
+    with dconn.cursor() as cur:
+        for schema in schemas:
+            if schema != "public":
+                cur.execute(
+                    psql.SQL("CREATE SCHEMA IF NOT EXISTS {}").format(
+                        psql.Identifier(schema)
+                    )
+                )
+        for tname, spec in sorted(manifest.items()):
+            schema = spec.get("schema", "public")
+            cur.execute("SELECT to_regclass(%s)", (f"{schema}.{tname}",))
+            if cur.fetchone()[0] is not None:
+                continue
+            columns = spec["columns"]
+            defs = [
+                psql.SQL("{} {} {}").format(
+                    psql.Identifier(cname),
+                    psql.SQL(PG_TYPE_MAP[cspec["type"]]),
+                    psql.SQL("" if cspec.get("nullable") else "NOT NULL"),
+                )
+                for cname, cspec in columns.items()
+            ]
+            if pk := spec.get("primary_key"):
+                defs.append(
+                    psql.SQL("PRIMARY KEY ({})").format(
+                        psql.SQL(", ").join(psql.Identifier(c) for c in pk)
+                    )
+                )
+            for uq in spec.get("unique_keys") or []:
+                defs.append(
+                    psql.SQL("UNIQUE ({})").format(
+                        psql.SQL(", ").join(psql.Identifier(c) for c in uq)
+                    )
+                )
+            cur.execute(
+                psql.SQL("CREATE TABLE {}.{} ({})").format(
+                    psql.Identifier(schema),
+                    psql.Identifier(tname),
+                    psql.SQL(", ").join(defs),
+                )
+            )
+            names, rows = _read_rows(folder / spec["file"], columns)
+            if rows:
+                insert_q = psql.SQL("INSERT INTO {}.{} ({}) VALUES ({})").format(
+                    psql.Identifier(schema),
+                    psql.Identifier(tname),
+                    psql.SQL(", ").join(psql.Identifier(c) for c in names),
+                    psql.SQL(", ").join(psql.Placeholder() for _ in names),
+                )
+                cur.executemany(insert_q, rows)
+            created_tables += 1
+
+        # Seed auxiliary public.dim_date calendar table for starter queries
+        cur.execute("SELECT to_regclass('public.dim_date')")
+        if cur.fetchone()[0] is None:
+            cur.execute(
+                """
+                CREATE TABLE public.dim_date (
+                    date_key TEXT PRIMARY KEY,
+                    year BIGINT NOT NULL,
+                    quarter BIGINT NOT NULL,
+                    month_number BIGINT NOT NULL,
+                    month_name TEXT NOT NULL,
+                    day_of_month BIGINT NOT NULL,
+                    day_name TEXT NOT NULL,
+                    is_weekend BOOLEAN NOT NULL
+                )
+                """
+            )
+            cur.executemany(
+                """
+                INSERT INTO public.dim_date
+                    (date_key, year, quarter, month_number, month_name, day_of_month, day_name, is_weekend)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+                """,
+                _generate_dim_date_rows(),
+            )
+
+        for tname, spec in sorted(manifest.items()):
+            schema = spec.get("schema", "public")
+            for fk in spec.get("foreign_keys") or []:
+                cname = f"fk_{tname}_{'_'.join(fk['columns'])}"[:63]
+                cur.execute(
+                    """
+                    SELECT 1 FROM pg_constraint c
+                    JOIN pg_namespace n ON n.oid = c.connamespace
+                    WHERE n.nspname = %s AND c.conname = %s
+                    """,
+                    (schema, cname),
+                )
+                if cur.fetchone():
+                    continue
+                cur.execute(
+                    psql.SQL(
+                        "ALTER TABLE {}.{} ADD CONSTRAINT {} FOREIGN KEY ({}) REFERENCES {}.{} ({})"
+                    ).format(
+                        psql.Identifier(schema),
+                        psql.Identifier(tname),
+                        psql.Identifier(cname),
+                        psql.SQL(", ").join(psql.Identifier(c) for c in fk["columns"]),
+                        psql.Identifier(schema),
+                        psql.Identifier(fk["ref_table"]),
+                        psql.SQL(", ").join(
+                            psql.Identifier(c) for c in fk["ref_columns"]
+                        ),
+                    )
+                )
+
+        if grant_reader_role and grant_db_name:
+            for schema in {"public", *schemas}:
+                cur.execute(
+                    psql.SQL("REVOKE CREATE ON SCHEMA {} FROM PUBLIC").format(
+                        psql.Identifier(schema)
+                    )
+                )
+            cur.execute(
+                psql.SQL("GRANT CONNECT ON DATABASE {} TO {}").format(
+                    psql.Identifier(grant_db_name), psql.Identifier(grant_reader_role)
+                )
+            )
+            for schema in {"public", *schemas}:
+                cur.execute(
+                    psql.SQL("GRANT USAGE ON SCHEMA {} TO {}").format(
+                        psql.Identifier(schema), psql.Identifier(grant_reader_role)
+                    )
+                )
+                cur.execute(
+                    psql.SQL("GRANT SELECT ON ALL TABLES IN SCHEMA {} TO {}").format(
+                        psql.Identifier(schema), psql.Identifier(grant_reader_role)
+                    )
+                )
+    dconn.commit()
+    return created_tables
+
+
 def seed_postgres_warehouse(
     *,
     host: str,
@@ -137,8 +309,6 @@ def seed_postgres_warehouse(
                 )
             )
 
-    schemas = sorted({spec.get("schema", "public") for spec in manifest.values()})
-    created_tables = 0
     with psycopg.connect(
         host=host,
         port=int(port),
@@ -146,114 +316,80 @@ def seed_postgres_warehouse(
         password=admin_password,
         dbname=DEMO_DB_NAME,
     ) as dconn:
-        with dconn.cursor() as cur:
-            for schema in schemas:
-                if schema != "public":
-                    cur.execute(
-                        psql.SQL("CREATE SCHEMA IF NOT EXISTS {}").format(
-                            psql.Identifier(schema)
-                        )
-                    )
-            for tname, spec in sorted(manifest.items()):
-                schema = spec.get("schema", "public")
-                cur.execute("SELECT to_regclass(%s)", (f"{schema}.{tname}",))
-                if cur.fetchone()[0] is not None:
-                    continue
-                columns = spec["columns"]
-                defs = [
-                    psql.SQL("{} {} {}").format(
-                        psql.Identifier(cname),
-                        psql.SQL(PG_TYPE_MAP[cspec["type"]]),
-                        psql.SQL("" if cspec.get("nullable") else "NOT NULL"),
-                    )
-                    for cname, cspec in columns.items()
-                ]
-                if pk := spec.get("primary_key"):
-                    defs.append(
-                        psql.SQL("PRIMARY KEY ({})").format(
-                            psql.SQL(", ").join(psql.Identifier(c) for c in pk)
-                        )
-                    )
-                for uq in spec.get("unique_keys") or []:
-                    defs.append(
-                        psql.SQL("UNIQUE ({})").format(
-                            psql.SQL(", ").join(psql.Identifier(c) for c in uq)
-                        )
-                    )
-                cur.execute(
-                    psql.SQL("CREATE TABLE {}.{} ({})").format(
-                        psql.Identifier(schema),
-                        psql.Identifier(tname),
-                        psql.SQL(", ").join(defs),
-                    )
-                )
-                names, rows = _read_rows(folder / spec["file"], columns)
-                if rows:
-                    insert_q = psql.SQL("INSERT INTO {}.{} ({}) VALUES ({})").format(
-                        psql.Identifier(schema),
-                        psql.Identifier(tname),
-                        psql.SQL(", ").join(psql.Identifier(c) for c in names),
-                        psql.SQL(", ").join(psql.Placeholder() for _ in names),
-                    )
-                    cur.executemany(insert_q, rows)
-                created_tables += 1
+        return _seed_tables_into_connection(
+            dconn,
+            folder,
+            manifest,
+            grant_reader_role=READER_ROLE,
+            grant_db_name=DEMO_DB_NAME,
+        )
 
-            for tname, spec in sorted(manifest.items()):
-                schema = spec.get("schema", "public")
-                for fk in spec.get("foreign_keys") or []:
-                    cname = f"fk_{tname}_{'_'.join(fk['columns'])}"[:63]
-                    cur.execute(
-                        """
-                        SELECT 1 FROM pg_constraint c
-                        JOIN pg_namespace n ON n.oid = c.connamespace
-                        WHERE n.nspname = %s AND c.conname = %s
-                        """,
-                        (schema, cname),
-                    )
-                    if cur.fetchone():
-                        continue
-                    cur.execute(
-                        psql.SQL(
-                            "ALTER TABLE {}.{} ADD CONSTRAINT {} FOREIGN KEY ({}) REFERENCES {}.{} ({})"
-                        ).format(
-                            psql.Identifier(schema),
-                            psql.Identifier(tname),
-                            psql.Identifier(cname),
-                            psql.SQL(", ").join(
-                                psql.Identifier(c) for c in fk["columns"]
-                            ),
-                            psql.Identifier(schema),
-                            psql.Identifier(fk["ref_table"]),
-                            psql.SQL(", ").join(
-                                psql.Identifier(c) for c in fk["ref_columns"]
-                            ),
-                        )
-                    )
 
-            for schema in {"public", *schemas}:
-                cur.execute(
-                    psql.SQL("REVOKE CREATE ON SCHEMA {} FROM PUBLIC").format(
-                        psql.Identifier(schema)
-                    )
-                )
+def seed_managed_demo_url(demo_url: str, folder: Path = DEMO_ROOT) -> tuple[int, dict[str, Any]]:
+    """Seed schemas and tables directly into a pre-provisioned managed Postgres URL."""
+    norm_url = (
+        "postgresql://" + demo_url[len("postgres://") :]
+        if demo_url.startswith("postgres://")
+        else demo_url
+    )
+    manifest = json.loads((folder / "tables.json").read_text(encoding="utf-8"))
+    with psycopg.connect(norm_url) as dconn:
+        created = _seed_tables_into_connection(dconn, folder, manifest)
+    parsed = urlsplit(norm_url)
+    qs = parse_qs(parsed.query)
+    sslmode = (qs.get("sslmode") or [""])[0].strip()
+    conn_payload: dict[str, Any] = {
+        "type": "postgresql",
+        "host": parsed.hostname or "localhost",
+        "port": str(parsed.port or 5432),
+        "user": unquote(parsed.username or ""),
+        "password": unquote(parsed.password or ""),
+        "database": DEMO_DB_NAME,
+        "physical_database": parsed.path.lstrip("/") or DEMO_DB_NAME,
+        "schemas": ["dynamics", "zoho", "hrstop"],
+        "search_path": DEMO_SEARCH_PATH,
+    }
+    if sslmode:
+        conn_payload["sslmode"] = sslmode
+    return created, conn_payload
+
+
+def register_demo_connection_payload(
+    catalog_dsn: str,
+    connection_payload: dict[str, Any],
+    folder: Path = DEMO_ROOT,
+) -> list[str]:
+    """Idempotently upsert ``dynamics_zoho_hrstop`` in ``catalog_database``."""
+    rules_path = folder / "business-rules.md"
+    business_rules = (
+        rules_path.read_text(encoding="utf-8").strip() if rules_path.is_file() else ""
+    )
+    with psycopg.connect(catalog_dsn) as conn:
+        with conn.cursor() as cur:
             cur.execute(
-                psql.SQL("GRANT CONNECT ON DATABASE {} TO {}").format(
-                    psql.Identifier(DEMO_DB_NAME), psql.Identifier(READER_ROLE)
-                )
+                """
+                INSERT INTO public.catalog_database
+                    (name, description, connection, discovery_engine, business_rules)
+                VALUES (%s, %s, %s::jsonb, %s, %s)
+                ON CONFLICT (name) DO UPDATE SET
+                    connection = EXCLUDED.connection,
+                    description = COALESCE(NULLIF(public.catalog_database.description, ''), EXCLUDED.description),
+                    business_rules = CASE
+                        WHEN COALESCE(public.catalog_database.business_rules, '') = ''
+                        THEN EXCLUDED.business_rules
+                        ELSE public.catalog_database.business_rules
+                    END
+                """,
+                (
+                    DEMO_DB_NAME,
+                    DZH_DESCRIPTION,
+                    json.dumps(connection_payload),
+                    "bytegenie",
+                    business_rules,
+                ),
             )
-            for schema in schemas:
-                cur.execute(
-                    psql.SQL("GRANT USAGE ON SCHEMA {} TO {}").format(
-                        psql.Identifier(schema), psql.Identifier(READER_ROLE)
-                    )
-                )
-                cur.execute(
-                    psql.SQL("GRANT SELECT ON ALL TABLES IN SCHEMA {} TO {}").format(
-                        psql.Identifier(schema), psql.Identifier(READER_ROLE)
-                    )
-                )
-        dconn.commit()
-    return created_tables
+        conn.commit()
+    return [DEMO_DB_NAME]
 
 
 def register_demo_connections(
@@ -269,74 +405,26 @@ def register_demo_connections(
     folder: Path = DEMO_ROOT,
 ) -> list[str]:
     """Idempotently register ``dynamics_zoho_hrstop`` in ``catalog_database``."""
-    rules_path = folder / "business-rules.md"
-    business_rules = (
-        rules_path.read_text(encoding="utf-8").strip() if rules_path.is_file() else ""
+    catalog_dsn = (
+        f"postgresql://{admin_user}:{admin_password}@{catalog_host}:{catalog_port}/{catalog_db}"
     )
-    entries = [
-        (DEMO_DB_NAME, "bytegenie", business_rules),
-    ]
-    registered: list[str] = []
-    with psycopg.connect(
-        host=catalog_host,
-        port=int(catalog_port),
-        user=admin_user,
-        password=admin_password,
-        dbname=catalog_db,
-    ) as conn:
-        with conn.cursor() as cur:
-            for name, engine, default_rules in entries:
-                connection_payload = {
-                    "type": "postgresql",
-                    "host": warehouse_host,
-                    "port": str(warehouse_port),
-                    "user": READER_ROLE,
-                    "password": reader_password,
-                    "database": name,
-                    "physical_database": DEMO_DB_NAME,
-                    "schemas": ["dynamics", "zoho", "hrstop"],
-                }
-                cur.execute(
-                    """
-                    INSERT INTO public.catalog_database
-                        (name, description, connection, discovery_engine, business_rules)
-                    VALUES (%s, %s, %s::jsonb, %s, %s)
-                    ON CONFLICT (name) DO UPDATE SET
-                        connection = EXCLUDED.connection,
-                        description = COALESCE(NULLIF(public.catalog_database.description, ''), EXCLUDED.description),
-                        business_rules = CASE
-                            WHEN COALESCE(public.catalog_database.business_rules, '') = ''
-                            THEN EXCLUDED.business_rules
-                            ELSE public.catalog_database.business_rules
-                        END
-                    """,
-                    (
-                        name,
-                        DZH_DESCRIPTION,
-                        json.dumps(connection_payload),
-                        engine,
-                        default_rules,
-                    ),
-                )
-                registered.append(name)
-        conn.commit()
-    return registered
+    connection_payload = {
+        "type": "postgresql",
+        "host": warehouse_host,
+        "port": str(warehouse_port),
+        "user": READER_ROLE,
+        "password": reader_password,
+        "database": DEMO_DB_NAME,
+        "physical_database": DEMO_DB_NAME,
+        "schemas": ["dynamics", "zoho", "hrstop"],
+        "search_path": DEMO_SEARCH_PATH,
+    }
+    return register_demo_connection_payload(catalog_dsn, connection_payload, folder=folder)
 
 
-def _existing_reader_password(
-    host: str, port: str, user: str, password: str, dbname: str
-) -> str | None:
+def _existing_reader_password(catalog_dsn: str) -> str | None:
     try:
-        with (
-            psycopg.connect(
-                host=host,
-                port=int(port),
-                user=user,
-                password=password,
-                dbname=dbname,
-            ) as conn,
-            conn.cursor() as cur,
-        ):
+        with psycopg.connect(catalog_dsn) as conn, conn.cursor() as cur:
             cur.execute(
                 "SELECT connection FROM public.catalog_database WHERE name IN (%s, %s) ORDER BY name LIMIT 1",
                 (DEMO_DB_NAME, "dzh_bytegenie"),
@@ -365,17 +453,30 @@ def main() -> None:
         logger.warning("Demo dataset folder %s not found; skipping", DEMO_ROOT)
         return
 
-    host = os.environ.get("POSTGRES_HOST", "localhost")
-    port = os.environ.get("POSTGRES_PORT", "5432")
-    user = os.environ["POSTGRES_USER"]
-    password = os.environ["POSTGRES_PASSWORD"]
-    catalog_db = os.environ.get("POSTGRES_DATABASE", "postgres")
+    catalog_dsn = get_postgres_connection_string()
+    direct_demo_url = os.environ.get("DEMO_DATABASE_URL", "").strip()
+    if direct_demo_url:
+        created, conn_payload = seed_managed_demo_url(direct_demo_url)
+        registered = register_demo_connection_payload(catalog_dsn, conn_payload)
+        logger.info(
+            "Managed demo seed complete: %d new table(s) loaded; catalog connections ready: %s",
+            created,
+            ", ".join(registered),
+        )
+        return
+
+    parsed = urlsplit(catalog_dsn)
+    host = os.environ.get("POSTGRES_HOST") or parsed.hostname or "localhost"
+    port = os.environ.get("POSTGRES_PORT") or str(parsed.port or 5432)
+    user = os.environ.get("POSTGRES_USER") or unquote(parsed.username or "postgres")
+    password = os.environ.get("POSTGRES_PASSWORD") or unquote(parsed.password or "")
+    catalog_db = (
+        os.environ.get("POSTGRES_DATABASE") or parsed.path.lstrip("/") or "postgres"
+    )
     warehouse_host = os.environ.get("DEMO_WAREHOUSE_HOST", host)
     warehouse_port = os.environ.get("DEMO_WAREHOUSE_PORT", port)
 
-    reader_pw = _existing_reader_password(
-        host, port, user, password, catalog_db
-    ) or secrets.token_urlsafe(24)
+    reader_pw = _existing_reader_password(catalog_dsn) or secrets.token_urlsafe(24)
 
     created = seed_postgres_warehouse(
         host=host,

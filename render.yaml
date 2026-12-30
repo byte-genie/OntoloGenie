@@ -1,0 +1,83 @@
+# SPDX-License-Identifier: Apache-2.0
+databases:
+  - name: ontologenie-meta
+    plan: basic-256mb
+    postgresMajorVersion: "17"
+  - name: ontologenie-demo
+    plan: basic-256mb
+    postgresMajorVersion: "17"
+
+services:
+  - type: web
+    name: ontologenie-web
+    runtime: image
+    image:
+      url: ghcr.io/byte-genie/ontologenie-frontend:latest
+    plan: standard
+    healthCheckPath: /login
+    envVars:
+      - key: PORT
+        value: "3000"
+      - key: AUTO_MIGRATE
+        value: "true"
+      - key: PYTHON_API_URL
+        value: http://ontologenie-server:3001
+      - key: AUTH_SECRET
+        generateValue: true
+      - key: AUTO_ONTOLOGY_ADMIN_EMAIL
+        value: admin@byte-genie.com
+      - key: AUTO_ONTOLOGY_ADMIN_PASSWORD
+        sync: false
+      - key: DATABASE_URL
+        fromDatabase:
+          name: ontologenie-meta
+          property: connectionString
+
+  - type: pserv
+    name: ontologenie-server
+    runtime: image
+    image:
+      url: ghcr.io/byte-genie/ontologenie:latest
+    plan: standard
+    envVars:
+      - key: PORT
+        value: "3001"
+      - key: AUTO_MIGRATE
+        value: "true"
+      - key: SEED_DEMO
+        value: "true"
+      - key: INGESTION_SERVICE_URL
+        value: http://ontologenie-ingestion:3002
+      - key: BYTEGENIE_BASE_URL
+        value: https://api.byte-genie.com
+      - key: BYTEGENIE_API_KEY
+        value: bg_demo_dynamics_zoho_hrstop_v1
+      - key: DATABASE_URL
+        fromDatabase:
+          name: ontologenie-meta
+          property: connectionString
+      - key: DEMO_DATABASE_URL
+        fromDatabase:
+          name: ontologenie-demo
+          property: connectionString
+
+  - type: pserv
+    name: ontologenie-ingestion
+    runtime: image
+    image:
+      url: ghcr.io/byte-genie/ontologenie:latest
+    plan: starter
+    dockerCommand: ingestion_service
+    envVars:
+      - key: PORT
+        value: "3002"
+      - key: WAIT_FOR_MIGRATIONS
+        value: "true"
+      - key: BYTEGENIE_BASE_URL
+        value: https://api.byte-genie.com
+      - key: BYTEGENIE_API_KEY
+        value: bg_demo_dynamics_zoho_hrstop_v1
+      - key: DATABASE_URL
+        fromDatabase:
+          name: ontologenie-meta
+          property: connectionString

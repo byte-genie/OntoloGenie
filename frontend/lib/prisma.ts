@@ -15,6 +15,12 @@ function buildConnectionString(): string {
 	const database = process.env.POSTGRES_DATABASE;
 
 	if (!user || !password || !database) {
+		const rawUrl = process.env.DATABASE_URL?.trim();
+		if (rawUrl) {
+			return rawUrl.startsWith('postgres://')
+				? `postgresql://${rawUrl.slice('postgres://'.length)}`
+				: rawUrl;
+		}
 		// `next build` evaluates the module graph (e.g. the Better Auth route)
 		// but never opens a DB connection — all routes are dynamic. Return a
 		// non-connecting placeholder so the build doesn't require Postgres env;
@@ -23,7 +29,7 @@ function buildConnectionString(): string {
 			return 'postgresql://build:build@localhost:5432/build';
 		}
 		throw new Error(
-			'POSTGRES_USER, POSTGRES_PASSWORD, and POSTGRES_DATABASE must be set in the root .env file',
+			'POSTGRES_USER, POSTGRES_PASSWORD, and POSTGRES_DATABASE (or DATABASE_URL) must be set',
 		);
 	}
 

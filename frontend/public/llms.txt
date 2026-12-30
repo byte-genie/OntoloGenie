@@ -5,7 +5,8 @@
 ## Overview
 
 - **Category:** Enterprise Semantic Layer Studio, Generative BI (`GenBI` / `NL2SQL` / `text-to-SQL`) & Multi-Dashboard Workspace, BI Semantic Exporter, and AI Agent `MCP` Server
-- **Semantic & Query Engine:** ByteGenie (`/v1` REST API — `POST /v1/bi/datasets`, `POST /v1/semantic-models/discover`, `POST /v1/semantic-models/{id}/verify`, `POST /v1/bi/ask`); requires only `BYTEGENIE_API_KEY` (`https://www.byte-genie.com/#get-api-key`) with no third-party LLM or embedding keys needed
+- **Semantic & Query Engine:** ByteGenie (`/v1` REST API — `POST /v1/bi/datasets`, `POST /v1/semantic-models/discover`, `POST /v1/semantic-models/{id}/verify`, `POST /v1/bi/ask`, `POST /v1/bi/plan`); includes a zero-signup public demo key for the bundled `dynamics_zoho_hrstop` warehouse, and requires only a free `BYTEGENIE_API_KEY` (`https://www.byte-genie.com/#get-api-key`) for custom models with no third-party LLM or embedding keys needed
+- **Deployment:** 1-click cloud deploy on Render (`render.yaml`), 1-click browser IDE in GitHub Codespaces (`.devcontainer/devcontainer.json`), local Docker Compose (`docker-compose.yml`), or Kubernetes Helm chart (`helm/auto-ontology`)
 - **Supported Connectors (22+):** PostgreSQL, Snowflake, Databricks, BigQuery, Redshift, ClickHouse, Trino, MySQL, SQL Server, Oracle, DuckDB, Microsoft Fabric, Wren connectors, and multi-file CSV uploads
 - **BI & Semantic Exports:** Power BI (`model.bim` + DAX + SQL views), Tableau (`.tds` + SQL views), dbt Semantic Layer v2 (`schema.yml`), Apache Ossie YAML, PostgreSQL `CREATE VIEW` DDL, OntoloGenie YAML, and JSON
 - **Benchmark Performance (`dynamics-zoho-hrstop`, 75 Cross-SaaS Queries):** ByteGenie (Medium) achieves `96.0%` numeric accuracy and `+92.0%` Net Reliability (`0` live warehouse row probes during planning); ByteGenie (Small) achieves `93.3%` accuracy and `+86.7%` Net Reliability at `$6.53` (`+9.95` net reliable answers / `$1`)
@@ -21,7 +22,8 @@
 
 ## Key Repository Files & Links
 
-- [README.md](https://github.com/byte-genie/OntoloGenie/blob/main/README.md): Product overview, swimlane & dashboard screenshots, benchmark summary, 3-step Docker Compose quickstart, architecture diagram, BI export table, MCP guide, and FAQ.
+- [README.md](https://github.com/byte-genie/OntoloGenie/blob/main/README.md): Product overview, 1-click Render & GitHub Codespaces deploy buttons, swimlane & dashboard screenshots, benchmark summary, Docker Compose quickstart, architecture diagram, BI export table, MCP guide, and FAQ.
+- [render.yaml](https://github.com/byte-genie/OntoloGenie/blob/main/render.yaml): 1-click Render Blueprint provisioning managed PostgreSQL 17 databases, OntoloGenie web studio, FastAPI server, and ingestion service.
 - [docker-compose.yml](https://github.com/byte-genie/OntoloGenie/blob/main/docker-compose.yml): Turnkey stack launching PostgreSQL, pre-seeded 19-table `dynamics_zoho_hrstop` enterprise warehouse, FastAPI backend, ingestion service, Next.js web app, and optional MCP server.
 - [auto_ontology/bytegenie.py](https://github.com/byte-genie/OntoloGenie/blob/main/auto_ontology/bytegenie.py): Public ByteGenie `/v1` client for dataset upload, semantic model discovery, catalog hydration, rule verification, and streaming BI chat with presentation guidance.
 - [frontend/components/explorationPage/SemanticSwimlaneGraph.tsx](https://github.com/byte-genie/OntoloGenie/blob/main/frontend/components/explorationPage/SemanticSwimlaneGraph.tsx): Deterministic 3-tier Semantic & Physical Schema Swimlane Graph with clickable KaTeX dependency lineage.

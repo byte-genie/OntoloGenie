@@ -105,8 +105,17 @@ def build_connection_string(connection: Mapping[str, Any]) -> str:
         physical_db = str(connection.get("physical_database") or "").strip() or database
         port = str(connection.get("port") or "").strip() or DEFAULT_POSTGRES_PORT
         url = f"postgresql://{_enc(user)}:{_enc(password)}@{host}:{port}/{_enc(physical_db)}"
+        params: list[str] = []
         if physical_db != database:
-            url += f"?metadata_database={_enc(database)}"
+            params.append(f"metadata_database={_enc(database)}")
+        search_path = str(connection.get("search_path") or "").strip()
+        if search_path:
+            params.append(f"options={_enc(f'-c search_path={search_path}')}")
+        sslmode = str(connection.get("sslmode") or "").strip()
+        if sslmode:
+            params.append(f"sslmode={_enc(sslmode)}")
+        if params:
+            url += f"?{'&'.join(params)}"
         return url
 
     if conn_type == "mysql":
