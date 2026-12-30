@@ -5,7 +5,7 @@
 [project]
 name = "auto-ontology-server"
 version = "0.1.0"
-description = "OntoloGenie — Open-source Enterprise Semantic Studio, Multi-Dashboard BI, Swimlane Lineage, BI Exports, and MCP Server powered by ByteGenie."
+description = "OntoloGenie — Open-source Enterprise Semantic Studio, Multi-Dashboard BI, Data & Metric Lineage, BI Exports, and MCP Server powered by ByteGenie."
 readme = "README.md"
 license = { file = "LICENSE" }
 keywords = [

@@ -1,6 +1,6 @@
 # OntoloGenie
 
-> OntoloGenie is an open-source (Apache-2.0) Enterprise Semantic Studio, Natural-Language BI Chat workspace, Multi-Dashboard BI Canvas, BI model exporter, and Model Context Protocol (`MCP`) server powered by ByteGenie — enabling teams to connect 22+ SQL/cloud warehouses or CSVs, discover governed semantic models and business rules, explore deterministic 3-tier swimlane graphs with clickable KaTeX metric lineage, query data and pin live charts onto Executive BI Dashboards (`0` warehouse row probes on governed semantic models, with bounded read-only disambiguation for underspecified schemas), and export models to Power BI, Tableau, dbt, and Apache Ossie.
+> OntoloGenie is an open-source (Apache-2.0) Enterprise Semantic Studio, Natural-Language BI Chat workspace, Multi-Dashboard BI Canvas, Data & Metric Lineage explorer, BI model exporter, and Model Context Protocol (`MCP`) server powered by ByteGenie — enabling teams to connect 22+ SQL/cloud warehouses or CSVs, discover governed semantic models and business rules, explore cross-system entity and KaTeX metric lineage, query data and pin live charts onto Executive BI Dashboards (`0` warehouse row probes on governed semantic models, with bounded read-only disambiguation for underspecified schemas), and export models to Power BI, Tableau, dbt, and Apache Ossie.
 
 ## Overview
 
@@ -14,7 +14,7 @@
 
 ## Core Capabilities
 
-1. **Deterministic 3-Tier Semantic & Physical Swimlane Graph (`/exploration`):** Discover entities, keys, cross-system relationships, calculated columns, and KPI formulas from live databases or CSVs plus natural-language business rules, and explore Source System → Entity → KaTeX KPI swimlanes (with piecewise conditional braces, aligned boolean predicates, clickable column-dependency jumps, and one-click toggle to Physical Schema swimlanes).
+1. **Cross-System Data & Metric Lineage Graph (`/exploration`):** Discover entities, keys, cross-system relationships, calculated columns, and KPI formulas from live databases or CSVs plus natural-language business rules, and explore Source System → Entity → KaTeX KPI lineage grouped by source system (with piecewise conditional braces, aligned boolean predicates, clickable column-dependency jumps, and one-click toggle to Physical Schema lineage).
 2. **Natural-Language BI Chat & Multi-Dashboard Canvas (`/chat` & `/dashboards`):** Ask cross-system analytical questions with live progress streaming, customizable workspace **Chart & Presentation Guidance**, in-place `Chart | Table` + CSV switching, and multi-dashboard pinning with live tile refresh and a slide-over **Semantic Lineage Drawer** (governed KaTeX KPI formulas, compiled SQL, and entity links).
 3. **Bounded SQL Validation & Rule Verification:** Validate primary keys, foreign-key join coverage, join cardinalities, and metric SQL against the connected warehouse, and verify business rules against the semantic model.
 4. **Portable BI Exports:** One-click export of governed semantic models to Power BI, Tableau, dbt, Apache Ossie, and SQL views — plus instant compatibility with Apache Superset via SupersetGenie.
@@ -22,12 +22,12 @@
 
 ## Key Repository Files & Links
 
-- [README.md](https://github.com/byte-genie/OntoloGenie/blob/main/README.md): Product overview, 1-click Render & GitHub Codespaces deploy buttons, swimlane & dashboard screenshots, benchmark summary, Docker Compose quickstart, architecture diagram, BI export table, MCP guide, and FAQ.
+- [README.md](https://github.com/byte-genie/OntoloGenie/blob/main/README.md): Product overview, 1-click Render & GitHub Codespaces deploy buttons, lineage & dashboard screenshots, benchmark summary, Docker Compose quickstart, architecture diagram, BI export table, MCP guide, and FAQ.
 - [render.yaml](https://github.com/byte-genie/OntoloGenie/blob/main/render.yaml): 1-click Render Blueprint provisioning managed PostgreSQL 17 databases, OntoloGenie web studio, FastAPI server, and ingestion service.
 - [docker-compose.yml](https://github.com/byte-genie/OntoloGenie/blob/main/docker-compose.yml): Turnkey stack launching PostgreSQL, pre-seeded 19-table `dynamics_zoho_hrstop` enterprise warehouse, FastAPI backend, ingestion service, Next.js web app, and optional MCP server.
 - [auto_ontology/bytegenie.py](https://github.com/byte-genie/OntoloGenie/blob/main/auto_ontology/bytegenie.py): Public ByteGenie `/v1` client for dataset upload, semantic model discovery, catalog hydration, rule verification, and streaming BI chat with presentation guidance.
-- [frontend/components/explorationPage/SemanticSwimlaneGraph.tsx](https://github.com/byte-genie/OntoloGenie/blob/main/frontend/components/explorationPage/SemanticSwimlaneGraph.tsx): Deterministic 3-tier Semantic & Physical Schema Swimlane Graph with clickable KaTeX dependency lineage.
-- [frontend/components/dashboardsPage/DashboardsView.tsx](https://github.com/byte-genie/OntoloGenie/blob/main/frontend/components/dashboardsPage/DashboardsView.tsx): Multi-Dashboard BI Canvas with live refresh and SQL/KPI Formula/Swimlane Lineage Drawer.
+- [frontend/components/explorationPage/SemanticSwimlaneGraph.tsx](https://github.com/byte-genie/OntoloGenie/blob/main/frontend/components/explorationPage/SemanticSwimlaneGraph.tsx): Cross-System Semantic & Physical Data & Metric Lineage Graph with clickable KaTeX dependency links.
+- [frontend/components/dashboardsPage/DashboardsView.tsx](https://github.com/byte-genie/OntoloGenie/blob/main/frontend/components/dashboardsPage/DashboardsView.tsx): Multi-Dashboard BI Canvas with live refresh and SQL/KPI Formula/Entity Lineage Drawer.
 - [auto_ontology/server/model_interchange/bi_exporters.py](https://github.com/byte-genie/OntoloGenie/blob/main/auto_ontology/server/model_interchange/bi_exporters.py): Semantic model exporters for Power BI, Tableau, dbt, PostgreSQL views, and JSON.
 - [mcp/auto_ontology_mcp/server.py](https://github.com/byte-genie/OntoloGenie/blob/main/mcp/auto_ontology_mcp/server.py): FastMCP server publishing curated read-only ontology and BI tools.
 - [ByteGenie Platform](https://www.byte-genie.com): Product overview, documentation (`https://docs.byte-genie.com`), and free developer API key signup (`https://www.byte-genie.com/#get-api-key`).

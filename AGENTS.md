@@ -23,7 +23,7 @@ Start the MCP server via `docker compose --profile mcp up -d --build` (`http://l
 - **`auto_ontology/bytegenie.py`** — Public ByteGenie `/v1` adapter (`/v1/bi/datasets`, `/v1/semantic-models/discover`, `/v1/semantic-models/{id}/verify`, `/v1/bi/ask`, `/v1/bi/plan`), catalog hydration, and precedence-aware KaTeX formula compilation.
 - **`auto_ontology/retrieval/text_to_sql/visualization/deterministic.py`** — Deterministic chart spec compiler and ByteGenie `chart_specs` adapter.
 - **`auto_ontology/server/model_interchange/bi_exporters.py`** — Semantic model exporters for Power BI (`model.bim` + DAX), Tableau (`.tds`), dbt Semantic Layer v2 (`schema.yml`), Apache Ossie YAML, PostgreSQL views, and JSON.
-- **`frontend/components/explorationPage/SemanticSwimlaneGraph.tsx`** — Deterministic 3-tier Semantic & Physical Data Objects Swimlane Graph with clickable KaTeX formula lineage.
+- **`frontend/components/explorationPage/SemanticSwimlaneGraph.tsx`** — Cross-system Semantic & Physical Data & Metric Lineage Graph with clickable KaTeX formula lineage.
 - **`frontend/components/dashboardsPage/DashboardsView.tsx`** — Multi-dashboard Executive BI Canvas with live refresh and SQL/KPI Lineage Drawer.
 - **`frontend/app/settings/management/EnginePanel.tsx`** — ByteGenie Semantic Studio configuration, **Chart & Presentation Guidance** editor, rule verification, and KaTeX calculation inspector.
 

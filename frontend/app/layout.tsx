@@ -43,7 +43,7 @@ export const metadata: Metadata = {
 		template: 'OntoloGenie - %s',
 	},
 	description:
-		'Open-source Enterprise Semantic Studio, Multi-Dashboard BI, Swimlane Lineage, Power BI / Tableau / dbt Exports, and MCP Server powered by ByteGenie.',
+		'Open-source Enterprise Semantic Studio, Multi-Dashboard BI, Data & Metric Lineage, Power BI / Tableau / dbt Exports, and MCP Server powered by ByteGenie.',
 	keywords: [
 		'OntoloGenie',
 		'ByteGenie',

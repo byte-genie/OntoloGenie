@@ -988,7 +988,7 @@ export const DashboardsView = () => {
 											href="/exploration"
 											className="font-semibold text-link underline"
 										>
-											Open Full Semantic Swimlane ↗
+											Open Full Semantic Lineage ↗
 										</Link>
 									</div>
 
