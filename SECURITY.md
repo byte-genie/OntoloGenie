@@ -1,30 +1,26 @@
 <!--
-SPDX-FileCopyrightText: Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES.
-All rights reserved.
+SPDX-FileCopyrightText: Copyright 2026 ByteGenie
 SPDX-License-Identifier: Apache-2.0
 -->
 
-## Security
+# Security Policy
 
-NVIDIA is dedicated to the security and trust of our software products and services, including all source code repositories managed through our organization.
+ByteGenie takes the security of **OntoloGenie** and your connected data warehouses seriously.
 
-If you need to report a security issue, please use the appropriate contact points outlined below. **Please do not report security vulnerabilities through GitHub.** If a potential security issue is inadvertently reported via a public issue or pull request, NVIDIA maintainers may limit public discussion and redirect the reporter to the appropriate private disclosure channels.
+## Reporting a Vulnerability
 
-## Reporting Potential Security Vulnerability in an NVIDIA Product
+**Please do not report security vulnerabilities through public GitHub issues, discussions, or pull requests.**
 
-To report a potential security vulnerability in any NVIDIA product:
-- Web: [Security Vulnerability Submission Form](https://www.nvidia.com/object/submit-security-vulnerability.html)
-- E-Mail: psirt@nvidia.com
-    - We encourage you to use the following PGP key for secure email communication: [NVIDIA public PGP Key for communication](https://www.nvidia.com/en-us/security/pgp-key)
-    - Please include the following information:
-   	 - Product/Driver name and version/branch that contains the vulnerability
-     - Type of vulnerability (code execution, denial of service, buffer overflow, etc.)
-   	 - Instructions to reproduce the vulnerability
-   	 - Proof-of-concept or exploit code
-   	 - Potential impact of the vulnerability, including how an attacker could exploit the vulnerability
+Report suspected vulnerabilities privately through either channel:
 
-While NVIDIA currently does not have a bug bounty program, we do offer acknowledgement when an externally reported security issue is addressed under our coordinated vulnerability disclosure policy. Please visit our [Product Security Incident Response Team (PSIRT)](https://www.nvidia.com/en-us/security/psirt-policies/) policies page for more information.
+1. **GitHub Private Vulnerability Reporting (Preferred):**  
+   Open a private advisory at [github.com/byte-genie/OntoloGenie/security/advisories/new](https://github.com/byte-genie/OntoloGenie/security/advisories/new).
+2. **Email:**  
+   Send details to **info@byte-genie.com** with the subject line `[Security] OntoloGenie`.
 
-## NVIDIA Product Security
+Please include:
+- Affected component (`ontologenie-web`, `ontologenie-server`, `ingestion-service`, `mcp`, or a specific connector) and version/commit SHA.
+- Clear steps or proof-of-concept to reproduce the issue.
+- Assessment of potential impact (authentication/RBAC bypass, SQL injection, SSRF, credential exposure, etc.).
 
-For all security-related concerns, please visit NVIDIA's Product Security portal at https://www.nvidia.com/en-us/security
+We review all reports promptly and coordinate disclosure once a fix is available.

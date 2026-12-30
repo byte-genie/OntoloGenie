@@ -1,76 +1,65 @@
 <!--
-SPDX-FileCopyrightText: Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES.
-All rights reserved.
+SPDX-FileCopyrightText: Copyright 2026 ByteGenie
 SPDX-License-Identifier: Apache-2.0
 -->
 
-# Deploying Auto-Ontology on Kubernetes
+# Deploying OntoloGenie
 
-## Released artifacts
+## Published Container Images
 
-Releases are published to the public NGC Catalog under the `nvidia` org:
+Prebuilt container images are published to GitHub Container Registry (`GHCR`):
 
-| Artifact | Location |
-|---|---|
-| Backend + ingestion image | `nvcr.io/nvidia/auto-ontology` |
-| Frontend (Next.js) image | `nvcr.io/nvidia/auto-ontology-frontend` |
-| MCP server image | `nvcr.io/nvidia/auto-ontology-mcp` |
-| Helm chart | `auto-ontology` in the `https://helm.ngc.nvidia.com/nvidia` Helm repo (also listed in the NGC Catalog) |
+| Component | Image |
+| :--- | :--- |
+| Backend API, Migrations, Demo Seeder & Ingestion | `ghcr.io/byte-genie/ontologenie:latest` |
+| Web Studio, BI Chat & Dashboards (Next.js) | `ghcr.io/byte-genie/ontologenie-frontend:latest` |
 
-Each release tags its images with the chart version, and the chart pins its
-own images to that tag.
+---
 
-## Deploying a Release
+## Option 1 — 1-Click Cloud Deploy on Render
 
-To install the latest published release:
+Click **Deploy to Render** in [README.md](README.md#quickstart) or deploy [`render.yaml`](./render.yaml) directly as a Render Blueprint:
+- Provisions two managed PostgreSQL 17 databases (`ontologenie-meta` and `ontologenie-demo`), `ontologenie-web` (public HTTPS), `ontologenie-server` (private port `3001`), and `ontologenie-ingestion` (private port `3002`).
+- Prompts for `AUTO_ONTOLOGY_ADMIN_PASSWORD` during setup and signs in with `admin@byte-genie.com`.
+- Preloads the 19-table `dynamics_zoho_hrstop` starter warehouse and scoped demo key (`BYTEGENIE_API_KEY=bg_demo_dynamics_zoho_hrstop_v1`); set your own `BYTEGENIE_API_KEY` ([get a free key](https://www.byte-genie.com/#get-api-key)) in Render Environment Variables to run **Discover & Publish** on custom data sources.
 
-1. Add the NGC Helm repo:
+---
 
-   ```bash
-   helm repo add nvidia https://helm.ngc.nvidia.com/nvidia
-   helm repo update
-   ```
+## Option 2 — 1-Click Browser IDE in GitHub Codespaces
 
-   `helm search repo nvidia/auto-ontology --versions` lists the available
-   releases.
+Launch `https://codespaces.new/byte-genie/OntoloGenie?quickstart=1`:
+- Uses [`.devcontainer/devcontainer.json`](./.devcontainer/devcontainer.json) and [`.devcontainer/compose.codespaces.yaml`](./.devcontainer/compose.codespaces.yaml).
+- Automatically generates `AUTH_SECRET` and admin credentials, starts PostgreSQL 17 + OntoloGenie, forwards port `3000`, and prints the login URL and password in the terminal.
 
-2. Put the secrets in a values file. Create it in an editor rather than on
-   the command line, so they stay out of shell history and process arguments,
-   restrict it with `chmod 600`, and keep it out of git:
+---
 
-   ```yaml
-   # auto-ontology-secrets.yaml
-   defaultModelsApiKey: <API-KEY>
-   postgresPassword: <POSTGRES-PASSWORD>
-   adminEmail: <ADMIN-EMAIL>
-   adminPassword: <ADMIN-PASSWORD>
-   connectionStrings: <CONNECTION-STRINGS>   # optional; or add connections in the UI
-   ```
+## Option 3 — Self-Hosted Docker Compose
 
-3. Install the chart:
+```bash
+git clone https://github.com/byte-genie/OntoloGenie.git
+cd OntoloGenie
+cp .env.example .env
+# Edit .env with your BYTEGENIE_API_KEY, AUTH_SECRET, POSTGRES_PASSWORD, and AUTO_ONTOLOGY_ADMIN_PASSWORD
+docker compose up -d --build
+```
 
-   ```bash
-   helm install auto-ontology nvidia/auto-ontology -f auto-ontology-secrets.yaml
-   ```
+To also run the read-only **MCP Server** on port `3003`:
 
-   This installs the latest release; add `--version <version>` to pin one.
-   `helm list` shows which chart version was installed.
+```bash
+docker compose --profile mcp up -d --build
+```
 
-   `adminEmail` and `adminPassword` are required: self-service sign-up is
-   disabled, so they create the first admin, and the install fails without
-   them. If users will reach the app somewhere other than
-   `http://localhost:3000` (the port-forward below), also set `appUrl` to that
-   exact origin.
+---
 
-4. Expose the UI:
+## Option 4 — Kubernetes (Helm Chart)
 
-   ```bash
-   kubectl port-forward svc/frontend 3000:3000
-   ```
+A Kubernetes Helm chart is included under [`helm/auto-ontology`](./helm/auto-ontology). Create a restricted secrets file (`chmod 600 secrets.yaml`, never committed to git):
 
-   The frontend (and pgAdmin) Services are `ClusterIP` by default. To expose
-   the frontend on a node port instead, install with
-   `--set frontend.service.type=NodePort` (port `frontend.service.nodePort`,
-   default 30000) and set `appUrl` to that origin. Upgrading from a chart
-   version that defaulted to NodePort? Set `frontend.service.type=NodePort`
-   (and `pgadmin.service.type=NodePort`) to keep your existing access.
+```yaml
+postgresPassword: <POSTGRES-PASSWORD>
+adminEmail: admin@your-org.com
+adminPassword: <ADMIN-PASSWORD>
+appUrl: https://ontologenie.your-org.com
+```
+
+Override image repositories to `ghcr.io/byte-genie/ontologenie` and `ghcr.io/byte-genie/ontologenie-frontend` in your Helm values and install with `helm install ontologenie ./helm/auto-ontology -f secrets.yaml`.

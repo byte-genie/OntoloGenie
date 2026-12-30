@@ -1,4 +1,11 @@
-This distribution includes open source which is archived at the following URL:
-https://opensource.nvidia.com/oss/teams/nvidia
+OntoloGenie includes open-source software licensed under the Apache License 2.0
+and other permissive open-source licenses.
 
-For further inquiries or assistance, contact us at oss-requests@nvidia.com
+Source code and attribution notices are available at:
+https://github.com/byte-genie/OntoloGenie
+
+Portions originate from the Apache-2.0 licensed NVIDIA Auto Ontology project
+(https://github.com/NVIDIA/auto-ontology). See NOTICE, THIRD_PARTY_NOTICES.md,
+and CONTAINER_THIRD_PARTY_NOTICES.md for full attributions.
+
+For open-source inquiries, contact info@byte-genie.com.

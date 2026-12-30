@@ -1,6 +1,5 @@
 <!--
-SPDX-FileCopyrightText: Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES.
-All rights reserved.
+SPDX-FileCopyrightText: Copyright 2026 ByteGenie
 SPDX-License-Identifier: CC-BY-4.0
 -->
 
@@ -65,8 +64,7 @@ representative at an online or offline event.
 ## Enforcement
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
-reported to the community leaders responsible for enforcement at
-nemotron-conduct@nvidia.com.
+reported to the project maintainers at info@byte-genie.com.
 
 All complaints will be reviewed and investigated promptly and fairly.
 

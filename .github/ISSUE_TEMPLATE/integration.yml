@@ -1,34 +1,33 @@
-# SPDX-FileCopyrightText: Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES.
-# All rights reserved.
+# SPDX-FileCopyrightText: Copyright 2026 ByteGenie
 # SPDX-License-Identifier: Apache-2.0
 
 name: Integration request
-description: Integrate a platform, application, or storage provider with Auto-Ontology.
+description: Request a new database connector, BI exporter, or agent integration in OntoloGenie.
 title: "[Integration]: "
 labels: ["integration"]
 body:
   - type: markdown
     attributes:
       value: |
-        Tell us what you want to connect. Do not include credentials, internal
-        hostnames, or customer data. Report security issues through
-        [SECURITY.md](https://github.com/NVIDIA/auto-ontology/blob/main/SECURITY.md).
+        Tell us what you want to connect or export. Do not include credentials,
+        internal hostnames, or sensitive data. Report security issues privately via
+        [SECURITY.md](https://github.com/byte-genie/OntoloGenie/blob/main/SECURITY.md).
   - type: input
     id: organization
     attributes:
-      label: Organization
-      description: Company or project name.
+      label: Organization / Project
+      description: Optional company or project name.
     validations:
-      required: true
+      required: false
   - type: dropdown
     id: category
     attributes:
       label: Integration type
       options:
-        - Agent platform or harness
-        - Application
-        - Data platform or storage provider
-        - Semantic model or catalog
+        - Data warehouse or SQL connector
+        - BI / Semantic Layer exporter
+        - MCP / AI agent harness
+        - Authentication / SSO provider
         - Other
     validations:
       required: true
@@ -36,16 +35,11 @@ body:
     id: use-case
     attributes:
       label: Use case
-      description: What should an agent be able to do once this integration exists?
+      description: What workflow should OntoloGenie support once this integration exists?
     validations:
       required: true
   - type: textarea
     id: surface
     attributes:
       label: Integration surface
-      description: Which Auto-Ontology surface you expect to use (MCP, REST API, agent skills, model import/export, a new connector), and anything missing.
-  - type: input
-    id: contact
-    attributes:
-      label: Contact
-      description: How we should reach you, if not through this issue.
+      description: Which OntoloGenie surface this touches (Connector, Semantic Studio, BI Exporter, MCP Server, REST API).

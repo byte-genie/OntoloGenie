@@ -1,68 +1,33 @@
 <!--
-SPDX-FileCopyrightText: Copyright (c) 2026, NVIDIA CORPORATION & AFFILIATES.
-All rights reserved.
+SPDX-FileCopyrightText: Copyright 2026 ByteGenie
 SPDX-License-Identifier: Apache-2.0
 -->
 
-# Auto-Ontology
+# CLAUDE.md — OntoloGenie Maintainer Reference
 
-Full-stack repo: Next.js frontend (`/frontend`) + FastAPI backend (`/auto_ontology`).
+Full-stack workspace: Next.js 16 frontend (`/frontend`), FastAPI backend & ingestion service (`/auto_ontology`), and FastMCP server (`/mcp`).
 
-This file is for **Auto-Ontology maintainers**. User/partner agent skills live in
-`skills/` — start at [`AGENTS.md`](./AGENTS.md).
+## Local Dev Commands
 
-## Dev Commands
-
-Backend commands run from the repo root:
+Run backend commands from the repository root:
 
 | Command | Description |
-|---|---|
-| `uv run uvicorn auto_ontology.server.__main__:create_app --factory --reload --host 127.0.0.1 --port 3001` | Start FastAPI on :3001 with hot reload |
-| `uv run python -m auto_ontology.server` | Start FastAPI on :3001 without reload (what the container runs) |
-| `uv run python -m auto_ontology.ingestion_service` | Start the ingestion service on :3002 |
+| :--- | :--- |
+| `uv run uvicorn auto_ontology.server.__main__:create_app --factory --reload --host 127.0.0.1 --port 3001` | Start FastAPI server on `:3001` with hot reload |
+| `uv run python -m auto_ontology.server` | Start FastAPI server on `:3001` (production mode) |
+| `uv run python -m auto_ontology.ingestion_service` | Start catalog ingestion service on `:3002` |
+| `(cd frontend && pnpm dev)` | Start Next.js web app on `:3000` |
 
-The app factory is `create_app()` in `auto_ontology/server/__main__.py` — there is no
-`auto_ontology/server/main.py`.
+## Codebase Conventions
 
-## Frontend Rules
+- **PostgreSQL DAL:** `auto_ontology/dal/` uses SQLAlchemy Core (`auto_ontology/dal/schema.py` is the source of truth for the `public` schema; Prisma owns the `frontend` schema in `frontend/prisma/schema.prisma`). Generate schema migrations with `uv run alembic revision --autogenerate -m "..."`.
+- **ByteGenie Public `/v1` Surface Only:** `auto_ontology/bytegenie.py` communicates strictly through public `/v1/` endpoints using `BYTEGENIE_API_KEY` (or the scoped starter demo key `bg_demo_dynamics_zoho_hrstop_v1`).
+- **SPDX Headers & Notice Sync:** Every tracked source file must carry `SPDX-License-Identifier: Apache-2.0` (`dev_tools/tests/test_licensing.py`). Whenever root `LICENSE`, `OPEN_SOURCE_NOTICE`, `THIRD_PARTY_NOTICES.md`, or `CONTAINER_THIRD_PARTY_NOTICES.md` changes, copy it into `frontend/` and `mcp/`.
 
-In [`frontend/CLAUDE.md`](./frontend/CLAUDE.md), loaded when working under `frontend/`.
+## Verification Before Committing
 
-## Backend Rules
-
-- **The store is Postgres.** `auto_ontology/dal/` queries it with SQLAlchemy Core (no ORM); `auto_ontology/dal/schema.py` is the single source of truth for the schema and `auto_ontology/dal/session.py` owns the pooled engine. Schema changes go through Alembic — `uv run alembic revision --autogenerate -m "..."` — never by hand-editing a migration that has been applied. Several column types and constraints are deliberate and non-obvious — read the comments in `schema.py` before changing a table.
-- **Formatting/Linting**: Run `uv run ruff check auto_ontology/` and `uv run ruff format auto_ontology/` from repo root before committing.
-- **Dependencies**: Managed with `uv`. Add dependencies via `uv add`, not pip. Do not edit `pyproject.toml` manually for deps.
-- **API prefix**: All routes under `/api/`. Routes live in `auto_ontology/server/datasources/router.py`, orchestration in `auto_ontology/server/datasources/service.py`.
-- **Type hints**: Required on all function signatures.
-- **Exception handlers**: Use plain `def` (not `async def`) for `@app.exception_handler` functions. They perform no async I/O, so synchronous handlers are preferred.
-- **Blocking proxy I/O**: The semantic reset route uses plain `def` so FastAPI dispatches its synchronous ingestion-service HTTP request to a worker thread, not the event loop. Keep that dispatch when modifying the route; scoped and unscoped resets still return the same 202 response.
-
-## Git
-
-- Commit messages: concise imperative style, no `Co-Authored-By` trailers.
-- Sign off every commit (`git commit -s`). The `DCO` check fails a PR to `main` if any commit lacks a `Signed-off-by:` trailer. The check skips merge commits and commits whose author email is a `[bot]@users.noreply.github.com` address, so it does not guarantee a sign-off on every commit.
-- Branch from `main`.
-
-### Opening a PR
-
-**A PR is not done until every GitHub Actions workflow passes.** After opening
-one, poll `gh pr checks <number>` until no check is pending, then fix whatever
-failed and push again — repeat until the run is green. Report the final state
-honestly; do not hand back a PR with unexamined or failing checks.
-
-Run these locally first — they are the same gates CI applies, and catching a
-failure here costs seconds instead of a CI round-trip:
-
-| Check | Command | Catches |
-|---|---|---|
-| Ruff | `uv run ruff check auto_ontology/ && uv run ruff format --check auto_ontology/` | Backend lint/format |
-| Pytest | `uv run pytest auto_ontology dev_tools -q` | Backend tests |
-| OpenAPI | `uv run python -m dev_tools.generate_backend_openapi` | **Stale `docs/openapi/*.json`** |
-| Frontend | `cd frontend && npx prettier --check . && pnpm lint && pnpm build` | Format, lint, build |
-
-The OpenAPI one is the easy one to miss: `docs/openapi/backend.json` and
-`ingestion.json` are committed, and the spec embeds each route's **docstring**.
-Editing a docstring on any `@router` handler — not just changing a signature or
-model — makes the committed spec stale and fails "Backend spec is up to date".
-Regenerate and commit the result whenever a route's code or docs change.
+```bash
+uv run ruff check auto_ontology alembic dev_tools
+uv run pytest dev_tools/tests/test_licensing.py auto_ontology/tests/test_postgres_connection_url.py auto_ontology/server/tests/test_bytegenie.py auto_ontology/server/tests/test_deterministic_viz.py -q
+(cd frontend && pnpm exec tsc --noEmit && pnpm lint && pnpm exec vitest run)
+```

@@ -1,0 +1,85 @@
+# SPDX-FileCopyrightText: Copyright 2026 ByteGenie
+# SPDX-License-Identifier: Apache-2.0
+
+name: OntoloGenie CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  python:
+    name: Python, Licensing & Backend Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      - name: Install backend dependencies
+        run: uv sync --locked --extra kumo
+
+      - name: License & packaging checks
+        run: uv run --no-sync pytest dev_tools/tests/test_licensing.py dev_tools/tests/test_generate_frontend_feature_flags.py dev_tools/tests/test_packaging.py -q
+
+      - name: Ruff lint
+        run: uv run --no-sync ruff check auto_ontology alembic dev_tools
+
+      - name: Unit tests
+        run: uv run --no-sync pytest auto_ontology/tests/test_postgres_connection_url.py auto_ontology/server/tests/test_bytegenie.py auto_ontology/server/tests/test_deterministic_viz.py -q
+
+  mcp:
+    name: MCP Server & Wheel Packaging
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Lint & test MCP server
+        working-directory: mcp
+        run: |
+          uv sync
+          uv run ruff check .
+          uv run pytest -q
+
+  frontend:
+    name: Frontend TypeScript, ESLint & Vitest
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "pnpm"
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: TypeScript check
+        run: pnpm exec tsc --noEmit
+
+      - name: ESLint
+        run: pnpm lint
+
+      - name: Vitest unit tests
+        run: pnpm exec vitest run
+
+      - name: Production build
+        run: pnpm build
