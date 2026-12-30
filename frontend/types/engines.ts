@@ -95,6 +95,7 @@ export type ValidationReport = {
 
 export type EngineOptions = {
 	enabled: boolean;
+	demo_key?: boolean;
 	model: boolean;
 	query: Engine;
 	databases: DatabaseSemanticConfig[];

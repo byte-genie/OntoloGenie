@@ -78,6 +78,7 @@ def options() -> dict[str, Any]:
     has_model = enabled and any(d.get("bytegenie_model_id") for d in dbs)
     return {
         "enabled": enabled,
+        "demo_key": bg.is_public_demo_key(),
         "query": bg.preferences()["query"],
         "model": has_model,
         "databases": dbs,

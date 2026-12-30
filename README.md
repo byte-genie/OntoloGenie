@@ -28,12 +28,6 @@ SPDX-License-Identifier: Apache-2.0
   </p>
 
   <p>
-    <a href="https://www.byte-genie.com/#get-api-key" target="_blank" rel="noopener noreferrer">
-      <img src="https://img.shields.io/badge/Get_ByteGenie_API_Key-00875a?style=for-the-badge" alt="Get ByteGenie API Key" />
-    </a>
-  </p>
-
-  <p>
     <a href="./LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-blue.svg" alt="License: Apache 2.0" /></a>
     <a href="https://github.com/byte-genie/OntoloGenie/actions/workflows/ci.yml"><img src="https://github.com/byte-genie/OntoloGenie/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
     <img src="https://img.shields.io/badge/Connectors-22%2B_SQL_%26_Cloud_Warehouses-0a7ea4" alt="22+ SQL & Cloud Warehouses" />

@@ -353,7 +353,32 @@ export const EnginePanel = () => {
 					{!settings.enabled && (
 						<p className="text-xs text-secondary">
 							Set <code>BYTEGENIE_API_KEY</code> in <code>.env</code> and restart the
-							API service to discover and query ByteGenie semantic models.
+							API service to discover and query ByteGenie semantic models.{' '}
+							<a
+								href="https://www.byte-genie.com/#get-api-key"
+								target="_blank"
+								rel="noopener noreferrer"
+								className="font-semibold text-link underline hover:text-link-hover"
+							>
+								Get a free ByteGenie API key ↗
+							</a>
+						</p>
+					)}
+					{settings.enabled && settings.demo_key && (
+						<p className="rounded border border-divider bg-surface-system px-3 py-2 text-xs text-secondary">
+							Running with the starter demo key (scoped to{' '}
+							<code>dynamics-zoho-hrstop</code>). To discover and publish semantic
+							models on your own databases or CSVs, set your own{' '}
+							<code>BYTEGENIE_API_KEY</code> in <code>.env</code> —{' '}
+							<a
+								href="https://www.byte-genie.com/#get-api-key"
+								target="_blank"
+								rel="noopener noreferrer"
+								className="font-semibold text-link underline hover:text-link-hover"
+							>
+								get a free API key ↗
+							</a>
+							.
 						</p>
 					)}
 					<div className="flex flex-col gap-1.5 pt-1">
