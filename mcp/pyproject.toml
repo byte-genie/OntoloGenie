@@ -45,7 +45,7 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://www.byte-genie.com"
+Homepage = "https://www.byte-genie.com/ontologenie/"
 Documentation = "https://docs.byte-genie.com"
 Repository = "https://github.com/byte-genie/OntoloGenie"
 Issues = "https://github.com/byte-genie/OntoloGenie/issues"

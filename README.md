@@ -24,7 +24,11 @@ SPDX-License-Identifier: Apache-2.0
     &nbsp;·&nbsp;
     <a href="#mcp-server-for-ai-agents"><strong>MCP Server</strong></a>
     &nbsp;·&nbsp;
-    <a href="#frequently-asked-questions-faq"><strong>FAQ</strong></a>
+    <a href="https://www.byte-genie.com/ontologenie/"><strong>Website</strong></a>
+    &nbsp;·&nbsp;
+    <a href="https://docs.byte-genie.com/"><strong>Docs</strong></a>
+    &nbsp;·&nbsp;
+    <a href="https://www.byte-genie.com/#get-api-key"><strong>Free API Key</strong></a>
   </p>
 
   <p>
@@ -50,7 +54,7 @@ SPDX-License-Identifier: Apache-2.0
 ## Core Capabilities
 
 1. **Cross-System Data & Metric Lineage Graph (`/exploration`):**
-   - Automatically discover entities, primary/foreign keys, cross-system relationships, calculated columns, and governed KPI measures from connected SQL warehouses or uploaded CSVs paired with natural-language business rules (`POST /v1/bi/datasets` & `POST /v1/semantic-models/discover`).
+   - Automatically discover [business ontologies](https://www.byte-genie.com/use-cases/business-ontology/)—entities, primary/foreign keys, cross-system relationships, calculated columns, and governed KPI measures—from connected SQL warehouses or uploaded CSVs paired with natural-language business rules (`POST /v1/bi/datasets` & `POST /v1/semantic-models/discover`).
    - Inspect **Source System → Entity Table → KPI / Rule** lineage grouped by source system with routed cross-system joins, inline typeset KaTeX formulas (piecewise curly braces & aligned predicates), clickable column-dependency jumps, and one-click toggle to **Physical Schema & Data Objects** lineage.
 
 <div align="center">
@@ -68,7 +72,7 @@ SPDX-License-Identifier: Apache-2.0
 3. **22+ Enterprise Data Connectors & Instant CSV Uploads:**
    - Native & Wren-powered connectors for **PostgreSQL, Snowflake, Databricks, BigQuery, Redshift, ClickHouse, Trino, MySQL, SQL Server, Oracle, DuckDB, Microsoft Fabric**, and multi-file CSV uploads.
 4. **Bounded SQL Validation & Portable BI Exports:**
-   - Run automated SQL validation checks over primary-key uniqueness, foreign-key coverage, join cardinalities, and metric expressions, verify business rules (`POST /v1/semantic-models/{id}/verify`), and export governed models directly to **Power BI (`.bim` + SQL views)**, **Tableau (`.tds` + SQL views)**, **dbt Semantic Layer (`schema.yml`)**, **Apache Ossie YAML**, **PostgreSQL Views**, or **JSON**.
+   - Run automated SQL validation checks over primary-key uniqueness, foreign-key coverage, join cardinalities, and metric expressions, [verify business rules](https://www.byte-genie.com/blog/verify-ai-reasoning/) (`POST /v1/semantic-models/{id}/verify`), and export [executable semantic models](https://www.byte-genie.com/blog/executable-semantic-models/) directly to **Power BI (`.bim` + SQL views)**, **Tableau (`.tds` + SQL views)**, **dbt Semantic Layer (`schema.yml`)**, **Apache Ossie YAML**, **PostgreSQL Views**, or **JSON**.
 5. **Model Context Protocol (`MCP`) Server for AI Agents:**
    - Expose your certified business glossary, table/join lineage, and governed `ask_question` tool to Claude Desktop, Cursor, Codex, and custom agent harnesses over OAuth 2.1 or API tokens.
 
@@ -91,6 +95,8 @@ On the open **[`semantic-modelling-benchmarks`](https://github.com/byte-genie/se
 | **ByteGenie (Small)** | **93.3%** (70/75) | **0.0%** | 6.7% | **+86.7%** | **\$6.53** | **+9.95** | **0** |
 | **Auto-Ontology + Rules** *(Gemini 4 Neon)* | 36.0% (27/75) | 50.7% | 13.3% | +22.7% | \$31.34 *(+\$2.43 build)* | +0.54 | 10.4 |
 | **Codex Agentic** *(GPT-6.3 Astra + Model + SQL)* | 33.3% (25/75) | 0.0% | 66.7% | −33.3% | \$7.44 *(+\$1.03 build)* | −3.36 | 1.7 |
+
+Explore the interactive breakdown and methodology at **[byte-genie.com/benchmarks](https://www.byte-genie.com/benchmarks/)** and read **[Neuro-Symbolic AI vs. LLM Text-to-SQL](https://www.byte-genie.com/blog/neuro-symbolic-ai-vs-llm-text-to-sql/)**.
 
 ---
 
@@ -201,7 +207,7 @@ Launch the MCP server alongside the stack:
 docker compose --profile mcp up -d --build
 ```
 
-Connect Claude Desktop, Cursor, Codex, or any MCP-compatible agent to `http://localhost:3003/mcp` (authenticating via OAuth 2.1 browser sign-in or an API token created under **Account → API Tokens**). Published read-only tools:
+Connect Claude Desktop, Cursor, Codex, or any MCP-compatible agent to `http://localhost:3003/mcp` (authenticating via OAuth 2.1 browser sign-in or an API token created under **Account → API Tokens**; see [Serving Business Logic to AI Agents via MCP](https://www.byte-genie.com/blog/business-logic-mcp-tools/)). Published read-only tools:
 - `check_readiness` — verifies catalog, live SQL connection, and active semantic model readiness.
 - `search_terms`, `get_term`, `get_term_columns`, `get_term_sql_attributes`, `get_sql_attribute`, `describe_table` — inspects governed business definitions, column mappings, and verified joins.
 - `check_answerable` — fast pre-flight entity coverage check over the semantic catalog.
@@ -209,10 +215,11 @@ Connect Claude Desktop, Cursor, Codex, or any MCP-compatible agent to `http://lo
 
 ---
 
-## Related ByteGenie Open-Source Projects
+## Related ByteGenie Open-Source Projects & Guides
 
-- **[SupersetGenie](https://github.com/byte-genie/SupersetGenie):** Native Apache Superset 6.1 SQL Lab extension for natural-language SQL, charts, and one-click Superset dashboards powered by ByteGenie.
-- **[Semantic Modelling Benchmarks](https://github.com/byte-genie/semantic-modelling-benchmarks):** Open 75-query multi-SaaS BI benchmark suite evaluating accuracy, Net Reliability, warehouse privacy, and cost.
+- **[OntoloGenie Overview (`byte-genie.com/ontologenie`)](https://www.byte-genie.com/ontologenie/):** Architecture overview, BI export matrix, and interactive benchmarks — part of the **[ByteGenie Open Source Hub](https://www.byte-genie.com/open-source/)**.
+- **[SupersetGenie](https://github.com/byte-genie/SupersetGenie)** ([Apache Superset Semantic Layer guide](https://www.byte-genie.com/superset-semantic-layer/)): Native Apache Superset 6.1 SQL Lab extension for natural-language SQL, charts, and one-click Superset dashboards powered by ByteGenie.
+- **[Semantic Modelling Benchmarks](https://github.com/byte-genie/semantic-modelling-benchmarks)** ([Interactive results & methodology](https://www.byte-genie.com/benchmarks/)): Open 75-query multi-SaaS BI benchmark suite evaluating accuracy, Net Reliability, warehouse privacy, and cost.
 
 ---
 
