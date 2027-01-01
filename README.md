@@ -37,7 +37,7 @@ SPDX-License-Identifier: Apache-2.0
     <img src="https://img.shields.io/badge/Connectors-22%2B_SQL_%26_Cloud_Warehouses-0a7ea4" alt="22+ SQL & Cloud Warehouses" />
     <img src="https://img.shields.io/badge/Exports-Power_BI_%7C_Tableau_%7C_dbt_%7C_Ossie-475569" alt="Exports: Power BI | Tableau | dbt | Ossie" />
     <img src="https://img.shields.io/badge/Agents-MCP_Server_%2B_REST_API-6d28d9" alt="MCP Server + REST API" />
-    <a href="#enterprise-bi-benchmark"><img src="https://img.shields.io/badge/Enterprise_BI_Benchmark-96%25_Accuracy-00875a" alt="Enterprise BI Benchmark: 96% Accuracy" /></a>
+    <a href="#enterprise-bi-benchmark"><img src="https://img.shields.io/badge/Enterprise_BI_Benchmark-95%25_Accuracy-00875a" alt="Enterprise BI Benchmark: 95% Accuracy" /></a>
   </p>
 
   <p>
@@ -80,7 +80,7 @@ SPDX-License-Identifier: Apache-2.0
 
 ## Enterprise BI Benchmark
 
-On the open **[`semantic-modelling-benchmarks`](https://github.com/byte-genie/semantic-modelling-benchmarks)** suite (**75 cross-SaaS analytical queries** across **19 tables** in Microsoft Dynamics 365, Zoho CRM & Desk, and HRStop HRIS — preloaded out of the box in OntoloGenie's Docker quickstart):
+On the open **[`semantic-modelling-benchmarks`](https://github.com/byte-genie/semantic-modelling-benchmarks)** suite (**100 cross-SaaS analytical queries** across **19 tables** in Microsoft Dynamics 365, Zoho CRM & Desk, and HRStop HRIS — preloaded out of the box in OntoloGenie's Docker quickstart):
 
 <div align="center">
   <picture>
@@ -89,12 +89,12 @@ On the open **[`semantic-modelling-benchmarks`](https://github.com/byte-genie/se
   </picture>
 </div>
 
-| System / Tier | Numeric Accuracy | Abstained | Silent Wrong | **Net Reliability** | 75-Query Cost | **Net Reliable / \$1** | DB Probes / Query |
+| System / Tier | Numeric Accuracy | Abstained | Silent Wrong | **Net Reliability** | 100-Query Cost | **Net Reliable / \$1** | DB Probes / Query |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **ByteGenie (Medium)** | **96.0%** (72/75) | **0.0%** | **4.0%** | **+92.0%** | \$16.30 | **+4.23** | **0** |
-| **ByteGenie (Small)** | **93.3%** (70/75) | **0.0%** | 6.7% | **+86.7%** | **\$6.53** | **+9.95** | **0** |
-| **Auto-Ontology + Rules** *(Gemini 4 Neon)* | 36.0% (27/75) | 50.7% | 13.3% | +22.7% | \$31.34 *(+\$2.43 build)* | +0.54 | 10.4 |
-| **Codex Agentic** *(GPT-6.3 Astra (medium reasoning) + Model + SQL)* | 40.0% (30/75) | 0.0% | 60.0% | −20.0% | \$9.34 *(+\$1.41 build)* | −1.61 | 1.8 |
+| **ByteGenie (Small)** | **95.0%** (95/100) | **0.0%** | **5.0%** | **+90.0%** | **\$10.66** | **+8.44** | **0** |
+| **ByteGenie (Medium)** | **94.0%** (94/100) | **0.0%** | 6.0% | **+88.0%** | \$24.44 | +3.60 | **0** |
+| **Auto-Ontology + Rules** *(Gemini 4 Neon)* | 30.0% (30/100) | 59.0% | 11.0% | +19.0% | \$43.99 *(+\$2.43 build)* | +0.43 | 10.4 |
+| **Codex Agentic** *(GPT-6.3 Astra (medium reasoning) + Model + SQL)* | 36.0% (36/100) | 0.0% | 64.0% | −28.0% | \$13.59 *(+\$1.41 build)* | −2.06 | 1.8 |
 
 Explore the interactive breakdown and methodology at **[byte-genie.com/benchmarks](https://www.byte-genie.com/benchmarks/)** and read **[Neuro-Symbolic AI vs. LLM Text-to-SQL](https://www.byte-genie.com/blog/neuro-symbolic-ai-vs-llm-text-to-sql/)**.
 
@@ -219,7 +219,7 @@ Connect Claude Desktop, Cursor, Codex, or any MCP-compatible agent to `http://lo
 
 - **[OntoloGenie Overview (`byte-genie.com/ontologenie`)](https://www.byte-genie.com/ontologenie/):** Architecture overview, BI export matrix, and interactive benchmarks — part of the **[ByteGenie Open Source Hub](https://www.byte-genie.com/open-source/)**.
 - **[SupersetGenie](https://github.com/byte-genie/SupersetGenie)** ([Apache Superset Semantic Layer guide](https://www.byte-genie.com/superset-semantic-layer/)): Native Apache Superset 6.1 SQL Lab extension for natural-language SQL, charts, and one-click Superset dashboards powered by ByteGenie.
-- **[Semantic Modelling Benchmarks](https://github.com/byte-genie/semantic-modelling-benchmarks)** ([Interactive results & methodology](https://www.byte-genie.com/benchmarks/)): Open 75-query multi-SaaS BI benchmark suite evaluating accuracy, Net Reliability, warehouse privacy, and cost.
+- **[Semantic Modelling Benchmarks](https://github.com/byte-genie/semantic-modelling-benchmarks)** ([Interactive results & methodology](https://www.byte-genie.com/benchmarks/)): Open 100-query multi-SaaS BI benchmark suite evaluating accuracy, Net Reliability, warehouse privacy, and cost.
 
 ---
 
