@@ -89,7 +89,7 @@ On the open **[`semantic-modelling-benchmarks`](https://github.com/byte-genie/se
   </picture>
 </div>
 
-| System / Tier | Numeric Accuracy | Abstained | Silent Wrong | **Net Reliability** | 100-Query Cost | **Net Reliable / \$1** | DB Probes / Query |
+| System / Tier | Numeric Accuracy | Abstained | Wrong | **Net Reliability** | 100-Query Cost | **Net Reliable / \$1** | DB Probes / Query |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **ByteGenie (Small, v1.0)** | **95.0%** (95/100) | **0.0%** | **5.0%** | **+90.0%** | **\$10.66** | **+8.44** | **0** |
 | **ByteGenie (Medium, v1.0)** | **94.0%** (94/100) | **0.0%** | 6.0% | **+88.0%** | \$24.44 | +3.60 | **0** |
