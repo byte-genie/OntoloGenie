@@ -9,7 +9,7 @@
 - **Deployment:** 1-click cloud deploy on Render (`render.yaml`), 1-click browser IDE in GitHub Codespaces (`.devcontainer/devcontainer.json`), local Docker Compose (`docker-compose.yml`), or Kubernetes Helm chart (`helm/auto-ontology`)
 - **Supported Connectors (22+):** PostgreSQL, Snowflake, Databricks, BigQuery, Redshift, ClickHouse, Trino, MySQL, SQL Server, Oracle, DuckDB, Microsoft Fabric, Wren connectors, and multi-file CSV uploads
 - **BI & Semantic Exports:** Power BI (`model.bim` + DAX + SQL views), Tableau (`.tds` + SQL views), dbt Semantic Layer v2 (`schema.yml`), Apache Ossie YAML, PostgreSQL `CREATE VIEW` DDL, OntoloGenie YAML, and JSON
-- **Benchmark Performance (`dynamics-zoho-hrstop`, 75 Cross-SaaS Queries):** ByteGenie (Medium) achieves `96.0%` numeric accuracy and `+92.0%` Net Reliability (`0` live warehouse row probes during planning); ByteGenie (Small) achieves `93.3%` accuracy and `+86.7%` Net Reliability at `$6.53` (`+9.95` net reliable answers / `$1`)
+- **Benchmark Performance (`dynamics-zoho-hrstop`, 100 Cross-SaaS Queries):** ByteGenie (Small) achieves `95.0%` numeric accuracy and `+90.0%` Net Reliability at `$10.66` (`+8.44` net reliable answers / `$1`, `0` live warehouse row probes during planning); ByteGenie (Medium) achieves `94.0%` accuracy and `+88.0%` Net Reliability
 - **License:** Apache-2.0 (`LICENSE`, `NOTICE`)
 
 ## Core Capabilities
@@ -32,4 +32,4 @@
 - [mcp/auto_ontology_mcp/server.py](https://github.com/byte-genie/OntoloGenie/blob/main/mcp/auto_ontology_mcp/server.py): FastMCP server publishing curated read-only ontology and BI tools.
 - [ByteGenie Platform](https://www.byte-genie.com): Product overview, documentation (`https://docs.byte-genie.com`), and free developer API key signup (`https://www.byte-genie.com/#get-api-key`).
 - [SupersetGenie](https://github.com/byte-genie/SupersetGenie): Companion Apache Superset 6.1 extension powered by ByteGenie semantic models.
-- [Semantic Modelling Benchmarks](https://github.com/byte-genie/semantic-modelling-benchmarks): Reproducible 75-query cross-SaaS BI benchmark suite.
+- [Semantic Modelling Benchmarks](https://github.com/byte-genie/semantic-modelling-benchmarks): Reproducible 100-query cross-SaaS BI benchmark suite.
