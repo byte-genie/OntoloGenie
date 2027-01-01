@@ -9,7 +9,7 @@
 - **Deployment:** 1-click cloud deploy on Render (`render.yaml`), 1-click browser IDE in GitHub Codespaces (`.devcontainer/devcontainer.json`), local Docker Compose (`docker-compose.yml`), or Kubernetes Helm chart (`helm/auto-ontology`)
 - **Supported Connectors (22+):** PostgreSQL, Snowflake, Databricks, BigQuery, Redshift, ClickHouse, Trino, MySQL, SQL Server, Oracle, DuckDB, Microsoft Fabric, Wren connectors, and multi-file CSV uploads
 - **BI & Semantic Exports:** Power BI (`model.bim` + DAX + SQL views), Tableau (`.tds` + SQL views), dbt Semantic Layer v2 (`schema.yml`), Apache Ossie YAML, PostgreSQL `CREATE VIEW` DDL, OntoloGenie YAML, and JSON
-- **Benchmark Performance (`dynamics-zoho-hrstop`, 100 Cross-SaaS Queries):** ByteGenie (Small) achieves `95.0%` numeric accuracy and `+90.0%` Net Reliability at `$10.66` (`+8.44` net reliable answers / `$1`, `0` live warehouse row probes during planning); ByteGenie (Medium) achieves `94.0%` accuracy and `+88.0%` Net Reliability
+- **Benchmark Performance (`dynamics-zoho-hrstop`, 100 Cross-SaaS Queries):** ByteGenie (Small, v1.0) achieves `95.0%` numeric accuracy and `+90.0%` Net Reliability at `$10.66` (`+8.44` net reliable answers / `$1`, `0` live warehouse row probes during planning); ByteGenie (Medium, v1.0) achieves `94.0%` accuracy and `+88.0%` Net Reliability
 - **License:** Apache-2.0 (`LICENSE`, `NOTICE`)
 
 ## Core Capabilities
