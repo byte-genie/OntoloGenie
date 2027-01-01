@@ -91,8 +91,8 @@ On the open **[`semantic-modelling-benchmarks`](https://github.com/byte-genie/se
 
 | System / Tier | Numeric Accuracy | Abstained | Silent Wrong | **Net Reliability** | 100-Query Cost | **Net Reliable / \$1** | DB Probes / Query |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **ByteGenie (Small)** | **95.0%** (95/100) | **0.0%** | **5.0%** | **+90.0%** | **\$10.66** | **+8.44** | **0** |
-| **ByteGenie (Medium)** | **94.0%** (94/100) | **0.0%** | 6.0% | **+88.0%** | \$24.44 | +3.60 | **0** |
+| **ByteGenie (Small, v1.0)** | **95.0%** (95/100) | **0.0%** | **5.0%** | **+90.0%** | **\$10.66** | **+8.44** | **0** |
+| **ByteGenie (Medium, v1.0)** | **94.0%** (94/100) | **0.0%** | 6.0% | **+88.0%** | \$24.44 | +3.60 | **0** |
 | **Auto-Ontology + Rules** *(Gemini 4 Neon)* | 30.0% (30/100) | 59.0% | 11.0% | +19.0% | \$43.99 *(+\$2.43 build)* | +0.43 | 10.4 |
 | **Codex Agentic** *(GPT-6.3 Astra (medium reasoning) + Model + SQL)* | 36.0% (36/100) | 0.0% | 64.0% | −28.0% | \$13.59 *(+\$1.41 build)* | −2.06 | 1.8 |
 
